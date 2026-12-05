@@ -1,0 +1,33 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "Arxiv261205838.leafCount_eq_maxAntichain",
+    "Arxiv261205838.interleavingDist_eq_min_endpointCost",
+    "Arxiv261205838.capacityThreshold_eq_witnessThreshold",
+    "Arxiv261205838.normal_form_and_intrinsicDist_formula",
+    "Arxiv261205838.intrinsicDist_mem_candidateSet",
+    "Arxiv261205838.capacityThreshold_le_two_mul_endpointCost",
+    "Arxiv261205838.anchoredDist_eq_of_canonicalComb",
+    "Arxiv261205838.anchoredDist_eq_of_two_leaves",
+    "Arxiv261205838.anchoredDist_eq_of_isolated_lowestLeaf",
+    "Arxiv261205838.adaptive_surgery_three_halves_bound",
+    "Arxiv261205838.anchoredDist_le_three_halves_intrinsicDist",
+    "Arxiv261205838.minimal_counterexample_three_two_three",
+    "Arxiv261205838.strict_lowest_leaf_family_three_two_three",
+    "Arxiv261205838.universal_counterexample_all_regimes",
+    "Arxiv261205838.anchoring_preserves_capacity_iff",
+    "Arxiv261205838.lowest_leaf_anchoring_not_preserved",
+    "Arxiv261205838.sharp_anchoring_distortion_supremum",
+    "Arxiv261205838.remark_surgery_sharp_factor_two",
+    "Arxiv261205838.twoSided_anchoring_interleavingDist",
+    "Arxiv261205838.twoSided_anchoring_preserves_capacity_iff",
+    "Arxiv261205838.eitherSide_anchoring_strict_counterexample"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "enable_nanoda": true
+}

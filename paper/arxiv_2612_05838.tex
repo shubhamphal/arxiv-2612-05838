@@ -1,0 +1,500 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage[expansion=false]{microtype}
+\usepackage[hidelinks,hypertexnames=false,
+  pdftitle={Lowest-Leaf Anchoring and Leaf-Constrained Intrinsic Distances for Merge Trees},
+  pdfauthor={Shubham Milind Phal and Gemini (Google DeepMind)}]{hyperref}
+
+\setlength{\emergencystretch}{2em}
+\raggedbottom
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{mainthm}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\MT}{\mathcal{MT}}
+\newcommand{\cT}{\mathcal{T}}
+\newcommand{\cA}{\mathcal{A}}
+\newcommand{\sh}{\mathrm{sh}}
+\newcommand{\id}{\mathrm{id}}
+\newcommand{\var}{\mathrm{var}}
+\newcommand{\anch}{\mathrm{anch}}
+\newcommand{\img}{\mathrm{img}}
+\newcommand{\both}{\mathrm{both}}
+\newcommand{\dir}{\mathrm{dir}}
+\newcommand{\leandecl}[1]{\texttt{\detokenize{#1}}}
+
+\title[Lowest-Leaf Anchoring and Intrinsic Distances for Merge Trees]{Lowest-Leaf Anchoring and Leaf-Constrained Intrinsic Distances for Merge Trees}
+
+\author{Shubham Milind Phal}
+\author{Gemini (Google DeepMind)}
+
+\subjclass[2020]{Primary 55N31; Secondary 51F99, 05C05, 68U05}
+\keywords{Merge trees, interleaving distance, intrinsic metric, leaf capacity, lowest-leaf anchoring, canonical combs, formal verification, Lean 4}
+
+\begin{document}
+
+\begin{abstract}
+We resolve an open problem of Santiago Pineda Montoya, Edisson Gallego Gonz\'alez, Jaiberth Porras Barrera, and Johan Heriberto R\'ua Mu\~noz concerning the intrinsic leaf-constrained interleaving distance $d_k(T, S)$ between finite merge trees $T$ and $S$ with $n$ and $m$ leaves along rectifiable paths through trees with at most $k \ge \max(n, m)$ leaves. Whereas the unconstrained interleaving distance $d_I = d_{n + m - 1}$ is always realized by a leaf-map pair $(\sigma, \tau)$ anchored at a globally lowest leaf $x_{i_0}$ of $T$ via $\tau(\sigma(i_0)) = i_0$, they asked whether restricting the exact formula $d_k(T, S) = \min_{\sigma, \tau} \Lambda_k(\sigma, \tau)$ to anchored pairs preserves $d_k(T, S)$ at smaller capacities. We show that it does not: already for $(n, m, k) = (3, 2, 3)$, a single-digit pair satisfies $d_I = d_3 = 2$ while every pair with $i_0$ in the image of $\tau$ has $\Lambda_3 \ge 3$, and a strict-lowest-leaf family with distinct heights satisfies $d_I < d_3 < d_3^{\anch}$ with $d_3^{\anch} / d_3 \to 3 / 2$. Across all $n, m \ge 1$ and $k \ge \max(n, m)$, one-sided anchoring preserves $d_k$ if and only if $k \ge n + m - 1$ or $n \le 2$. Introducing an adaptive half-radius surgery, we prove the universal sharp inequality $d_k(T, S) \le d_k^{\anch}(T, S, x_{i_0}) \le \frac{3}{2} d_k(T, S)$, show that $\sup (d_k^{\anch} / d_k) = 3 / 2$ in every non-exact regime (contrasting with the sharp factor $2$ of full-radius surgery), prove simultaneous two-sided anchoring for $d_I$ and classify its exactness at capacity $k$ by $k \ge n + m - 1$ or $\max(n, m) \le 2$, refute symmetrized either-side anchoring at $(6, 6, 7)$, and establish exact anchoring at all capacities under deep lowest-leaf isolation and for all canonical combs at their trunk lowest leaf. Every result is formally verified in Lean~4 with Mathlib.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}\label{sec:intro}
+
+\subsection{Background and the open problem}\label{subsec:background}
+
+Merge trees track the birth and coalescence of connected components in sublevel-set filtrations of real-valued functions and belong to the core topological invariants of persistent homology and phylogenetic shape analysis~\cite{BL15, CMRRS13, CdSGO16, MBW13}. Morozov, Beketayev, and Weber~\cite{MBW13} introduced an interleaving distance $d_I$ on merge trees via continuous height-shifting maps whose composites agree with upward flow, establishing stability under supremum-norm perturbations of the underlying scalar fields. Subsequent work showed that $d_I$ admits a metric-tree cophenetic reformulation~\cite{MS19}, fits into an intrinsic geodesic framework on the space of merge trees~\cite{GMOTWW25} alongside universal $\ell^p$ and intrinsic bottleneck variants~\cite{BG26, CCLL22}, captures nontrivial fibers of zero-dimensional persistence~\cite{BL25}, and parallels the ultrametric and Gromov--Hausdorff distortion theory of hierarchical networks and metric trees~\cite{AFNSW18, SCM16}, while exact computation of $d_I$ is NP-hard and fixed-parameter tractable~\cite{AFNSW18, FTW22}.
+
+Throughout this paper, let $T$ and $S$ be finite merge trees with $n \ge 1$ and $m \ge 1$ leaves, presented by leaf cophenetic matrices $M = (M_{i i'})_{i, i' \in [n]}$ and $N = (N_{j j'})_{j, j' \in [m]}$ with diagonal leaf birth heights $a_i = M_{i i}$ and $b_j = N_{j j}$, where $[n] = \{0, 1, \ldots, n - 1\}$. For each integer $k \ge 1$, let $\MT_k$ denote the subspace of finite merge trees with at most $k$ leaves. In \emph{Sharp Leaf Bounds and Intrinsic Distances for Merge Trees}~\cite{PGGPBRM26}, authored by Santiago Pineda Montoya, Edisson Gallego Gonz\'alez, Jaiberth Porras Barrera, and Johan Heriberto R\'ua Mu\~noz, the authors studied the leaf complexity of $d_I$-geodesics and the induced intrinsic distance $d_k(T, S)$ on $\MT_k$ for $k \ge \max(n, m)$, defined as the infimum of $d_I$-lengths of rectifiable $d_I$-continuous paths in $\MT_k$ from $T$ to $S$. They established a normal-form theorem expressing $d_k(T, S)$ as an attained minimum over all $m^n n^m$ pairs of leaf maps $\sigma : [n] \to [m]$ and $\tau : [m] \to [n]$ of an explicit capacity threshold $\Lambda_k(\sigma, \tau)$ along the entrywise maximum path $C^{\sigma, \tau, L}(t)$, taking values in an explicit finite candidate set $D(M, N)$ of size at most $2 n^2 m^2$ and in $\frac{1}{2}\Z$ for integral heights (Theorem~A, Lemma~5.1, Proposition~5.2, Lemma~6.1, and Lemma~7.1 of~\cite{PGGPBRM26}); proved that $n + m - 1$ leaves are necessary and sufficient for universal $d_I$-geodesic interpolation (Theorem~B of~\cite{PGGPBRM26}); proved the sharp universal factor-two bound $d_I(T, S) \le d_k(T, S) \le 2 d_I(T, S)$ and settled Conjectures~24 and~25 of Beers and Grindstaff~\cite{BG26} (Theorem~C and Corollary~D of~\cite{PGGPBRM26}); and obtained closed-form capacity profiles for canonical combs and closest-pair separations for nested persistence fibers (Theorems~E and~F in Sections~12 and~13 of~\cite{PGGPBRM26}).
+
+Because the discrete search space $[m]^{[n]} \times [n]^{[m]}$ has size $m^n n^m$, reducing the family of pairs $(\sigma, \tau)$ without changing the minimum is central to exact computation (Sections~7.3 and~8.1 of~\cite{PGGPBRM26}). In Section~8.1 (Lemma~8.1, Remark~8.2, and Corollary~8.3 of~\cite{PGGPBRM26}), Pineda Montoya, Gallego Gonz\'alez, Porras Barrera, and R\'ua Mu\~noz proved that if $i_0 \in [n]$ is any globally lowest leaf of $T$ (meaning $a_{i_0} = \min_i a_i$), then every $L$-interleaving can be modified by a target surgery $\tau \mapsto \tau'$ preserving the endpoint cost bound $E(\sigma, \tau') \le L$ and satisfying the anchoring identity $\tau'(\sigma(i_0)) = i_0$. This restricts the minimization for $d_I(T, S)$ from $m^n n^m$ to $m^n n^{m - 1}$ pairs, and by Lemma~8.4 of~\cite{PGGPBRM26} each mutual pair ($\sigma(i) = j$, $\tau(j) = i$) reduces the leaf count along the maximum path by at least one, so anchoring also preserves $d_{n + m - 1}(T, S) = d_I(T, S)$. Immediately after Corollary~8.3 in Section~8.1 (and again in Section~16 of~\cite{PGGPBRM26}), they observed that it is not known whether anchoring preserves prescribed capacities smaller than $n + m - 1$, leaving open whether the exact minimization $d_k(T, S) = \min_{\sigma, \tau} \Lambda_k(\sigma, \tau)$ can be restricted to pairs satisfying $\tau(\sigma(i_0)) = i_0$ for $k < n + m - 1$.
+
+\subsection{Summary of main results}\label{subsec:results}
+
+For cophenetic matrices $M$ on $[n]$ and $N$ on $[m]$, an integer $k \ge \max(n, m)$, and indices $i_0 \in [n]$ and $j_0 \in [m]$, define the one-sided anchored, weak image-anchored, and two-sided simultaneously anchored threshold minima
+\begin{equation}\label{eq:anch-defs}
+d_k^{\anch}(M, N, i_0) = \min_{\substack{\sigma, \tau \\ \tau(\sigma(i_0)) = i_0}} \Lambda_k(\sigma, \tau), \qquad
+d_k^{\img}(M, N, i_0) = \min_{\substack{\sigma, \tau \\ i_0 \in \tau([m])}} \Lambda_k(\sigma, \tau),
+\end{equation}
+and
+\begin{equation}\label{eq:both-def}
+d_k^{\both}(M, N, i_0, j_0) = \min_{\substack{\sigma, \tau \\ \tau(\sigma(i_0)) = i_0 \\ \sigma(\tau(j_0)) = j_0}} \Lambda_k(\sigma, \tau),
+\end{equation}
+so that $d_k(T, S) \le d_k^{\img}(M, N, i_0) \le d_k^{\anch}(M, N, i_0) \le d_k^{\both}(M, N, i_0, j_0)$ always holds. The number of anchored pairs $(\sigma, \tau)$ with $\tau(\sigma(i_0)) = i_0$ is $m^n n^{m - 1}$.
+
+First, to make both this paper and the accompanying formalization completely self-contained without unproved axioms or external imports beyond elementary real-line topology, we establish the full intrinsic foundation of~\cite{PGGPBRM26} directly from the topological ray-quotient construction of finite merge trees.
+
+\begin{mainthm}[Intrinsic foundation and direct unpruned factor $2$; after~\cite{PGGPBRM26}]\label{thm:found}
+Let $M$ on $[n]$ and $N$ on $[m]$ ($n, m \ge 1$) be cophenetic matrices presenting finite merge trees $T = \cT(M)$ and $S = \cT(N)$, and let $k \ge \max(n, m)$.
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item The number of leaves of $\cT(M)$ equals the maximum cardinality of a strict antichain of $M$, is monotone under off-diagonal increases with fixed diagonal, and equals $n$ when $M$ is reduced. Moreover, $d_I$ is a finite pseudometric vanishing precisely on isomorphic merge trees and satisfying $d_I(T, S) = \min_{\sigma, \tau} E(\sigma, \tau) = \min_{\tau(\sigma(i_0)) = i_0} E(\sigma, \tau)$ for every globally lowest leaf $i_0$ of $M$.
+\item For every pair $(\sigma, \tau)$, the capacity threshold $\Lambda_k(\sigma, \tau)$ is attained, determines the closed ray $[\Lambda_k(\sigma, \tau), \infty)$ of $k$-feasible parameters, and equals the explicit finite witness maximum $\max\bigl(E(\sigma, \tau), \max_{|Q| = k + 1, w} \lambda(Q, w)\bigr)$.
+\item The intrinsic distance satisfies $d_k(T, S) = \min_{\sigma, \tau} \Lambda_k(\sigma, \tau)$, is realized by a constant-speed $d_k$-geodesic path in $\MT_k$ of $d_I$-length $d_k(T, S)$, satisfies $d_I(T, S) \le d_k(T, S)$ with equality for all $k \ge n + m - 1$, is antitone in $k$, and lies (together with $d_I$, $d_k^{\anch}$, and every $\Lambda_k(\sigma, \tau)$) in the candidate set $D(M, N)$ of size at most $2 n^2 m^2$, hence in $\frac{1}{2}\Z$ when $M$ and $N$ are integral.
+\item For every pair $(\sigma, \tau)$ and every $k \ge \max(n, m)$, the unpruned maximum path at parameter $2 E(\sigma, \tau)$ never exceeds $\max(n, m)$ leaves, so $\Lambda_k(\sigma, \tau) \le 2 E(\sigma, \tau)$ and $d_k(T, S) \le 2 d_I(T, S)$.
+\end{enumerate}
+\end{mainthm}
+
+Parts~(1)--(3) and the tree-level inequality $d_k(T, S) \le 2 d_I(T, S)$ are due to Pineda Montoya, Gallego Gonz\'alez, Porras Barrera, and R\'ua Mu\~noz~\cite{PGGPBRM26} (Lemmas~3.2, 4.1, 5.1, 6.1, 7.1, 8.1, and~8.4, Proposition~5.2, Remark~8.2, Corollary~8.3, and Theorems~A, B, and~C); the direct pointwise inequality $\Lambda_k(\sigma, \tau) \le 2 E(\sigma, \tau)$ on the unpruned maximum path in Part~(4) gives an alternative short proof avoiding leaf pruning and is also used in Theorems~\ref{thm:three-halves} and~\ref{thm:twosided} below. Our new contributions are Theorems~\ref{thm:refute} through~\ref{thm:exact}.
+
+\begin{mainthm}[Refutation and complete one-sided anchoring classification]\label{thm:refute}
+Lowest-leaf anchoring does not preserve $d_k(T, S)$ in general.
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item At the smallest nontrivial triple $(n, m, k) = (3, 2, 3)$, the reduced matrices
+\begin{equation}\label{eq:mstar}
+M_* = \begin{pmatrix} 2 & 6 & 6 \\ 6 & 2 & 5 \\ 6 & 5 & 2 \end{pmatrix}, \qquad
+N_* = \begin{pmatrix} 0 & 3 \\ 3 & 0 \end{pmatrix}
+\end{equation}
+with lowest leaf $i_0 = 0$ satisfy $d_I(T_*, S_*) = d_3(T_*, S_*) = 2$ and $d_3^{\img}(M_*, N_*, 0) = d_3^{\anch}(M_*, N_*, 0) = 3$, attaining $d_3^{\anch} / d_3 = 3 / 2$.
+\item For every integer $q \ge 3$, the reduced $(3, 2, 3)$ matrices
+\begin{equation}\label{eq:mq}
+M_q = \begin{pmatrix} 2q & 6q & 6q \\ 6q & 2q + 1 & 5q \\ 6q & 5q & 2q + 2 \end{pmatrix}, \qquad
+N_q = \begin{pmatrix} 0 & 3q \\ 3q & 1 \end{pmatrix}
+\end{equation}
+have strictly unique globally lowest leaves $0$ and pairwise distinct leaf and branching heights, and satisfy the strict three-level separation
+\begin{equation}\label{eq:mq-sep}
+d_I(T_q, S_q) = 2q < d_3(T_q, S_q) = 2q + 1 < d_3^{\img}(M_q, N_q, 0) = d_3^{\anch}(M_q, N_q, 0) = 3q - \tfrac{3}{2},
+\end{equation}
+with $d_3^{\anch} / d_3 = (6q - 3) / (4q + 2) \to 3 / 2$ as $q \to \infty$.
+\item For every triple of integers $n, m \ge 1$ and $k \ge \max(n, m)$, the following four assertions are equivalent:
+\begin{enumerate}[label=\textup{(\alph*)},leftmargin=2em]
+\item $d_k^{\anch}(M, N, i_0) = d_k(T, S)$ for all reduced $M, N$ and every lowest leaf $i_0$ of $M$;
+\item $d_k^{\anch}(M, N, i_0) = d_k(T, S)$ for all reduced $M, N$ with strictly unique lowest leaves $i_0, j_0$;
+\item $d_k^{\img}(M, N, i_0) = d_k(T, S)$ for all reduced $M, N$ with strictly unique lowest leaves $i_0, j_0$;
+\item $k \ge n + m - 1$ or $n \le 2$.
+\end{enumerate}
+\end{enumerate}
+\end{mainthm}
+
+In particular, anchoring fails even when the lowest leaves of both trees are strictly unique, even when all leaf and branching heights are pairwise distinct, even when $d_k > d_I$, and even when the fixed-point condition $\tau(\sigma(i_0)) = i_0$ is weakened to $i_0 \in \tau([m])$. Conversely, when $n = 2$, anchoring succeeds for every target size $m \ge 1$ and every capacity $k \ge \max(2, m)$, even though the full-radius surgery $\tau \mapsto \tau'$ of Remark~8.2 of~\cite{PGGPBRM26} can double $\Lambda_k$.
+
+\begin{mainthm}[Sharp universal $3 / 2$ anchoring distortion versus surgery factor $2$]\label{thm:three-halves}
+Let $n, m \ge 1$ and $k \ge \max(n, m)$.
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item For all cophenetic matrices $M$ on $[n]$ and $N$ on $[m]$, every lowest leaf $i_0$ of $M$, and every pair $(\sigma, \tau)$ with $L = \Lambda_k(\sigma, \tau)$, choosing $j_1 \in \{j \in [m] : N_{j, \sigma(i_0)} \le a_{i_0} + L\}$ minimizing $M_{i_0, \tau(j)}$ yields an adaptive half-radius surgery pair $(\sigma_\sharp, \tau_\sharp)$ satisfying $\tau_\sharp(\sigma_\sharp(i_0)) = i_0$ and
+\begin{equation}\label{eq:pointwise-32}
+\Lambda_k(\sigma_\sharp, \tau_\sharp) \le \tfrac{3}{2} \Lambda_k(\sigma, \tau).
+\end{equation}
+Consequently, for all finite merge trees $T, S$ and every lowest leaf $i_0$ of $T$,
+\begin{equation}\label{eq:global-32}
+d_k(T, S) \le d_k^{\img}(M, N, i_0) \le d_k^{\anch}(M, N, i_0) \le \tfrac{3}{2} d_k(T, S).
+\end{equation}
+\item Across all non-isomorphic reduced $n$-leaf and $m$-leaf merge trees (and also when restricted to strictly unique lowest leaves on both trees),
+\begin{equation}\label{eq:sup-32}
+\sup_{d_k(T, S) > 0} \frac{d_k^{\anch}(M, N, i_0)}{d_k(T, S)} =
+\begin{cases}
+1, & \text{if } k \ge n + m - 1 \text{ or } n \le 2, \\
+3 / 2, & \text{if } n \ge 3,\; m \ge 2,\; \max(n, m) \le k \le n + m - 2,
+\end{cases}
+\end{equation}
+and the supremum $3 / 2$ is attained (with $d_I = d_k = 2$ and $d_k^{\img} = d_k^{\anch} = 3$) for every triple satisfying $n \ge 3$, $m \ge 2$, and $m + 1 \le k \le n + m - 2$.
+\item By contrast, the full-radius surgery $\tau' = \tau'_{M, N, \sigma, \tau, L, i_0}$ at $L = \Lambda_k(\sigma, \tau)$ obeys the universal bound $\Lambda_k(\sigma, \tau') \le 2 \Lambda_k(\sigma, \tau)$, and the constant $2$ is attained already at $(n, m, k) = (2, 2, 2)$ on $M = \bigl(\begin{smallmatrix} 2 & 6 \\ 6 & 2 \end{smallmatrix}\bigr)$ and $N = \bigl(\begin{smallmatrix} 0 & 4 \\ 4 & 0 \end{smallmatrix}\bigr)$, where $\Lambda_2(\sigma, \tau) = d_2 = d_2^{\anch} = 2$ while $\Lambda_2(\sigma, \tau') = 4$.
+\end{enumerate}
+\end{mainthm}
+
+Theorem~\ref{thm:three-halves} shows that restricting the exact algorithm of Section~7.3 of~\cite{PGGPBRM26} to anchored pairs divides the search space by $n$ and yields a guaranteed $(3 / 2)$-approximation to $d_k(T, S)$, strictly sharper than the ambient $2$-approximation $d_k \le 2 d_I$ of Theorem~C of~\cite{PGGPBRM26}, with no smaller multiplicative constant valid in any non-exact regime.
+
+\begin{mainthm}[Simultaneous two-sided anchoring and failure of either-side anchoring]\label{thm:twosided}
+Let $n, m \ge 1$ and $k \ge \max(n, m)$.
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item For all cophenetic matrices $M, N$ and all lowest leaves $i_0$ of $M$ and $j_0$ of $N$, a three-step surgery produces a pair $(\sigma, \tau)$ simultaneously satisfying $\tau(\sigma(i_0)) = i_0$, $\sigma(\tau(j_0)) = j_0$, and $E(\sigma, \tau) = d_I(T, S)$. The number of such simultaneously anchored pairs equals
+\begin{equation}\label{eq:twosided-count}
+m^{n - 1} n^{m - 1} + (m - 1)(n - 1) m^{\max(n - 2, 0)} n^{\max(m - 2, 0)},
+\end{equation}
+namely $m^{n - 1} n^{m - 1} + (m - 1)(n - 1) m^{n - 2} n^{m - 2}$ for $n, m \ge 2$ (and $m^{n - 1}$ when $m = 1$, $n^{m - 1}$ when $n = 1$), reducing Corollary~8.3 of~\cite{PGGPBRM26} by a further asymptotic factor of $m / 2$ and saving $m n / 2$ overall. By contrast, requiring direct mutual pairing $\sigma(i_0) = j_0$ and $\tau(j_0) = i_0$ fails even for $d_I$ at $(n, m) = (3, 3)$ with strictly unique lowest leaves ($d_I = 1 < 3 / 2 = d_I^{\dir}$).
+\item For all $k \ge \max(n, m)$, one has $d_k(T, S) \le d_k^{\both}(M, N, i_0, j_0) \le 2 d_I(T, S) \le 2 d_k(T, S)$, and $d_k^{\both} = d_k$ holds for all reduced $n$-leaf and $m$-leaf trees if and only if $k \ge n + m - 1$ or $\max(n, m) \le 2$.
+\item At $(n, m, k) = (6, 6, 7)$, there exist reduced matrices $M, N$ with strictly unique lowest leaves $i_0 = j_0 = 0$ such that
+\begin{equation}\label{eq:eitherside}
+d_I(T, S) = 8 < d_7(T, S) = 9 < 10 = d_7^{\img}(M, N, 0) = d_7^{\img}(N, M, 0) = d_7^{\both}(M, N, 0, 0),
+\end{equation}
+so even the symmetrized minimum $\min\bigl(d_k^{\anch}(M, N, i_0), d_k^{\anch}(N, M, j_0)\bigr)$ fails to recover $d_k(T, S)$.
+\end{enumerate}
+\end{mainthm}
+
+\begin{mainthm}[Exact anchoring regimes at every capacity]\label{thm:exact}
+Let $n, m \ge 1$, $k \ge \max(n, m)$, and let $M$ on $[n]$ and $N$ on $[m]$ be cophenetic matrices presenting $T$ and $S$.
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item \textup{(Deep lowest-leaf isolation.)} If $\min_{i \ne i_0} M_{i_0, i} > a_{i_0} + 2 d_k(T, S)$, then every $d_k$-optimal pair $(\sigma, \tau)$ already satisfies $\tau(\sigma(i_0)) = i_0$, and hence $d_k^{\anch}(M, N, i_0) = d_k(T, S)$.
+\item \textup{(Universal exact anchoring for canonical combs.)} Call $M$ a canonical comb with trunk lowest leaf $i_0$ if $a_{i_0} \le a_i$ for all $i \in [n]$ and $M_{i i'} = \max(M_{i_0, i}, M_{i_0, i'})$ for all distinct $i, i' \in [n] \setminus \{i_0\}$. Whenever $M$ is a canonical comb with trunk lowest leaf $i_0$ and $N$ is any cophenetic matrix on $[m]$, one has $d_k^{\anch}(M, N, i_0) = d_k^{\img}(M, N, i_0) = d_k(T, S)$ for every $k \ge \max(n, m)$. The trunk hypothesis is indispensable: in~\eqref{eq:mstar}, leaves $1$ and $2$ are canonical-comb trunks of $M_*$ with $d_3^{\anch}(M_*, N_*, 1) = d_3^{\anch}(M_*, N_*, 2) = 2 = d_3$, whereas the tied non-trunk lowest leaf $0$ satisfies $d_3^{\anch}(M_*, N_*, 0) = 3$.
+\end{enumerate}
+\end{mainthm}
+
+Since the comb condition holds vacuously whenever $n \le 2$, Theorem~\ref{thm:exact}(2) strictly subsumes the $n \le 2$ preservation direction of Theorem~\ref{thm:refute}(3) within a single selective surgery (compare Section~12, Theorem~E of~\cite{PGGPBRM26}, which gives a partial-matching formula for $d_k$ between two canonical combs and a barcode lower bound for general trees, whereas Theorem~\ref{thm:exact}(2) allows the target tree $S$ to be arbitrary and preserves $d_k(T, S)$ with zero distortion). Table~\ref{tab:instances} summarizes the sharp witness instances and regimes established in Theorems~\ref{thm:refute}--\ref{thm:exact}.
+
+\begin{table}[ht]
+\centering
+\caption{Summary of witness families and distortion ratios across anchoring regimes.}\label{tab:instances}
+\small
+\begin{tabular}{@{}lllllll@{}}
+\toprule
+Instance or regime & $(n, m, k)$ & $d_I$ & $d_k$ & $d_k^{\img}$ & $d_k^{\anch}$ & Ratio \\
+\midrule
+Minimal pair $(M_*, N_*)$, $i_0 = 0$ & $(3, 2, 3)$ & $2$ & $2$ & $3$ & $3$ & $3 / 2$ (attained) \\
+Minimal pair $(M_*, N_*)$, $i_0 = 1, 2$ & $(3, 2, 3)$ & $2$ & $2$ & $2$ & $2$ & $1$ (comb trunk) \\
+Strict family $(M_q, N_q)$, $q \ge 3$ & $(3, 2, 3)$ & $2q$ & $2q + 1$ & $3q - \tfrac{3}{2}$ & $3q - \tfrac{3}{2}$ & $\tfrac{6q - 3}{4q + 2} \to \tfrac{3}{2}$ \\
+Regime 1, $m + 1 \le k \le n + m - 2$ & $n \ge 3, m \ge 2$ & $2$ & $2$ & $3$ & $3$ & $3 / 2$ (attained) \\
+Regime 2, $k = m \ge n$, $\delta \downarrow 0$ & $3 \le n \le m$ & $2$ & $\le 2 + 2\delta$ & $\ge 3 - \delta$ & $\ge 3 - \delta$ & $\to 3 / 2$ (sup) \\
+Either-side pair (both sides) & $(6, 6, 7)$ & $8$ & $9$ & $10$ & $10$ & $10 / 9$ (both) \\
+Full-radius surgery sharpness & $(2, 2, 2)$ & $2$ & $2$ & $2$ & $2$ & $\Lambda_2' / \Lambda_2 = 2$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Cophenetic Presentations, Maximum Paths, and Normal Form}\label{sec:prelim}
+
+In this section we record the exact definitions and self-contained proofs underlying Theorem~\ref{thm:found}, following~\cite{PGGPBRM26} together with the direct unpruned bound of Theorem~\ref{thm:found}(4).
+
+\subsection{Ray-quotient merge trees and interleavings}\label{subsec:raytree}
+
+A real matrix $H = (H_{u v})_{u, v \in I}$ on a nonempty finite label set $I$ is \emph{cophenetic} (or co-ultrametric) if for all $u, v, w \in I$,
+\begin{equation}\label{eq:coph}
+H_{u v} = H_{v u}, \qquad \max(H_{u u}, H_{v v}) \le H_{u v}, \qquad H_{u v} \le \max(H_{u w}, H_{w v}).
+\end{equation}
+It is \emph{reduced} if $\max(H_{u u}, H_{v v}) < H_{u v}$ for all $u \ne v$. By~\eqref{eq:coph}, whenever $H_{u w} < H_{v w}$, ultrametricity forces $H_{u v} = H_{v w}$. A subset $Q \subseteq I$ is a \emph{strict antichain} of $H$ if $\max(H_{u u}, H_{v v}) < H_{u v}$ for all distinct $u, v \in Q$.
+
+Given a cophenetic matrix $H$ on $I$, form the subspace $R(H) = \{(u, r) \in I \times \R : r \ge H_{u u}\}$ with $I$ discrete and $\R$ carrying its Euclidean order topology, and identify $(u, r) \sim (v, r')$ whenever $r = r'$ and $H_{u v} \le r$. By~\eqref{eq:coph}, $\sim$ is an equivalence relation; the quotient space $\cT(H) = R(H) / {\sim}$ is the finite merge tree presented by $H$, equipped with the quotient topology, the well-defined height $h([u, r]) = r$, the ancestor partial order $[u, r] \preceq [v, r']$ defined by $r \le r'$ and $H_{u v} \le r'$, and the continuous upward shift $\sh_\theta([u, r]) = [u, r + \theta]$ for $\theta \ge 0$. Any two ancestors of a common point are $\preceq$-comparable, and whenever $x \preceq y$ with $h(y) = h(x) + \theta$ ($\theta \ge 0$), one has $y = \sh_\theta(x)$. A point $x \in \cT(H)$ is a \emph{leaf} if $y \preceq x$ implies $y = x$; write $p_u = [u, H_{u u}]$ for the ray basepoint of $u \in I$, and say $\cT(H) \in \MT_k$ if every finite set of leaves has cardinality at most $k$.
+
+Every leaf has the form $p_u$ (since $p_u \preceq [u, r]$), and every $x \in \cT(H)$ lies above at least one leaf, namely $p_{u_0}$ for any $u_0 \in \{u \in I : p_u \preceq x\}$ minimizing $H_{u u}$. Two basepoints $p_u, p_v$ are $\preceq$-incomparable if and only if $\max(H_{u u}, H_{v v}) < H_{u v}$. Selecting a leaf below each $p_u$ ($u \in Q$) injects any strict antichain $Q$ into the leaf set (as any common lower bound forces comparability), whereas selecting a presenting label for each leaf sends any leaf set to a strict antichain of the same size. This yields the leaf-antichain identity in Theorem~\ref{thm:found}(1) (Lemma~3.2 of~\cite{PGGPBRM26}), implies monotonicity under off-diagonal increases with fixed diagonal, and shows that $\cT(H)$ has exactly $|I|$ leaves when $H$ is reduced.
+
+For $\varepsilon \ge 0$, an \emph{$\varepsilon$-interleaving} between $T = \cT(M)$ and $S = \cT(N)$ consists of continuous $\preceq$-preserving maps $\varphi : T \to S$ and $\psi : S \to T$ such that $h(\varphi(x)) = h(x) + \varepsilon$, $h(\psi(y)) = h(y) + \varepsilon$, $\psi(\varphi(x)) = \sh_{2\varepsilon}(x)$, and $\varphi(\psi(y)) = \sh_{2\varepsilon}(y)$ for all $x \in T$ and $y \in S$. The interleaving distance is $d_I(T, S) = \inf\{\varepsilon \ge 0 : \text{an }\varepsilon\text{-interleaving exists}\}$. For leaf maps $\sigma : [n] \to [m]$ and $\tau : [m] \to [n]$, the endpoint cost bound $E(\sigma, \tau) \le L$ means $L \ge 0$ together with
+\begin{equation}\label{eq:endcost}
+N_{\sigma(i), \sigma(i')} - M_{i i'} \le L, \quad
+M_{\tau(j), \tau(j')} - N_{j j'} \le L, \quad
+M_{i, \tau(\sigma(i))} - a_i \le 2L, \quad
+N_{j, \sigma(\tau(j))} - b_j \le 2L
+\end{equation}
+for all $i, i' \in [n]$ and $j, j' \in [m]$, and $E(\sigma, \tau)$ is the maximum of $0$ and the quantities $N_{\sigma(i), \sigma(i')} - M_{i i'}$, $M_{\tau(j), \tau(j')} - N_{j j'}$, $(M_{i, \tau(\sigma(i))} - a_i) / 2$, and $(N_{j, \sigma(\tau(j))} - b_j) / 2$. Whenever~\eqref{eq:endcost} holds, $\varphi([i, r]) = [\sigma(i), r + L]$ and $\psi([j, r]) = [\tau(j), r + L]$ descend to continuous ray-quotient maps forming an $L$-interleaving; conversely, given any $L$-interleaving $(\varphi, \psi)$, choosing leaves $p_{\sigma(i)} \preceq \varphi(p_i)$ and $p_{\tau(j)} \preceq \psi(p_j)$ forces $\varphi([i, r]) = [\sigma(i), r + L]$ and $\psi([j, r]) = [\tau(j), r + L]$, yielding~\eqref{eq:endcost} at the merge heights $r = M_{i i'}$, $r = N_{j j'}$, and the basepoints (Lemma~4.1 of~\cite{PGGPBRM26}). Since $[m]^{[n]} \times [n]^{[m]}$ is finite and nonempty, $d_I(T, S) = \min_{\sigma, \tau} E(\sigma, \tau)$ is attained, and $d_I(T, S) = 0$ if and only if $T$ and $S$ admit a $0$-interleaving, i.e., a height- and order-preserving homeomorphism. Moreover, if $H, H'$ are cophenetic on the same label set $I$ with $\max_{u, v} |H_{u v} - H'_{u v}| \le \varepsilon$, setting $\sigma = \tau = \id_I$ gives labelled stability $d_I(\cT(H), \cT(H')) \le \varepsilon$.
+
+For a lowest leaf $i_0$ of $M$ and any $(\sigma, \tau)$ obeying~\eqref{eq:endcost}, define the \emph{full-radius surgery} (Lemma~8.1 and Remark~8.2 of~\cite{PGGPBRM26})
+\begin{equation}\label{eq:fullsurg}
+\tau'(j) = \begin{cases}
+i_0, & \text{if } N_{j, \sigma(i_0)} \le a_{i_0} + L, \\
+\tau(j), & \text{otherwise.}
+\end{cases}
+\end{equation}
+Since $N_{\sigma(i_0), \sigma(i_0)} \le a_{i_0} + L$, we have $\tau'(\sigma(i_0)) = i_0$. Writing $Z = \{j \in [m] : N_{j, \sigma(i_0)} \le a_{i_0} + L\}$, one verifies $E(\sigma, \tau') \le L$ directly: for $j, j' \in Z$, $a_{i_0} \le a_{\tau(j)} \le b_j + L \le N_{j j'} + L$; for $j \in Z$ and $j' \notin Z$, ultrametricity gives $N_{j j'} = N_{\sigma(i_0), j'} > a_{i_0} + L$ and $M_{i_0, \tau(j')} \le \max(M_{i_0, \tau(\sigma(i_0))}, M_{\tau(\sigma(i_0)), \tau(j')}) \le \max(a_{i_0} + 2L, N_{j j'} + L) = N_{j j'} + L$; for $\sigma(i) \in Z$, the four-point ultrametric chain through $\tau(\sigma(i))$ and $\tau(\sigma(i_0))$ gives $M_{i, i_0} \le \max(a_i + 2L, a_{i_0} + 2L) = a_i + 2L$; and for $j \in Z$, $N_{j, \sigma(i_0)} \le a_{i_0} + L \le b_j + 2L$. This completes Theorem~\ref{thm:found}(1) (Corollary~8.3 of~\cite{PGGPBRM26}).
+
+\subsection{Maximum paths, witness thresholds, and \texorpdfstring{unpruned factor $2$}{unpruned factor 2}}\label{subsec:maxpath}
+
+Fix $(\sigma, \tau)$ and $L \ge E(\sigma, \tau)$. On the disjoint union $I = [n] \sqcup [m]$ (writing $i$ for left labels and $\bar j$ for right labels), set $\iota_M(i) = i$, $\iota_M(\bar j) = \tau(j)$, $\iota_N(i) = \sigma(i)$, $\iota_N(\bar j) = j$, and define the paired matrices $A = A^{\sigma, \tau, L}$ and $B = B^{\sigma, \tau, L}$ by $A_{i i'} = M_{i i'}$, $A_{i \bar j} = \max(M_{i, \tau(j)}, b_j + L)$, $A_{\bar j \bar j'} = \max(M_{\tau(j), \tau(j')}, b_j + L, b_{j'} + L)$, and $B_{i i'} = \max(N_{\sigma(i), \sigma(i')}, a_i + L, a_{i'} + L)$, $B_{i \bar j} = \max(N_{\sigma(i), j}, a_i + L)$, $B_{\bar j \bar j'} = N_{j j'}$. Both $A$ and $B$ are cophenetic with $d_I(T, \cT(A)) = d_I(S, \cT(B)) = 0$, witnessed by the canonical inclusions and projections $\iota_M, \iota_N$ at cost $0$. For $t \in [0, L]$ and $\bar t = L - t$, the maximum-path matrix
+\begin{equation}\label{eq:maxpath}
+C^{\sigma, \tau, L}_{u v}(t) = \max\bigl(A_{u v} - t,\; B_{u v} - \bar t\bigr)
+= \max\bigl(\theta_u(t),\; \theta_v(t),\; M_{\iota_M(u), \iota_M(v)} - t,\; N_{\iota_N(u), \iota_N(v)} - \bar t\bigr)
+\end{equation}
+is cophenetic with diagonal $C^{\sigma, \tau, L}_{u u}(t) = \theta_u(t)$, where $\theta_i(t) = a_i + t$ and $\theta_{\bar j}(t) = b_j + \bar t$, satisfies $C(0) = A$, $C(L) = B$, and obeys $|C_{u v}(t_1) - C_{u v}(t_2)| \le |t_1 - t_2|$. Define $\Lambda_k(\sigma, \tau)$ as the infimum of $L \ge E(\sigma, \tau)$ such that $\cT(C^{\sigma, \tau, L}(t)) \in \MT_k$ for all $t \in [0, L]$.
+
+By~\eqref{eq:maxpath}, a pair $u \ne v$ in $[n] \sqcup [m]$ is strictly incomparable in $C^{\sigma, \tau, L}(t)$ if and only if either an \emph{$M$-witness} ($w = 0$: $M_{\iota_M(u), \iota_M(v)} - t > \max(\theta_u(t), \theta_v(t))$) or an \emph{$N$-witness} ($w = 1$: $N_{\iota_N(u), \iota_N(v)} - \bar t > \max(\theta_u(t), \theta_v(t))$) holds. Expanding the six combinations yields the exact linear inequalities of Section~6 of~\cite{PGGPBRM26}:
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item $(i, i')$: $M$-witness $2t < M_{i i'} - \max(a_i, a_{i'})$, or $N$-witness $L < N_{\sigma(i), \sigma(i')} - \max(a_i, a_{i'})$;
+\item $(\bar j, \bar j')$: $M$-witness $L < M_{\tau(j), \tau(j')} - \max(b_j, b_{j'})$, or $N$-witness $2\bar t < N_{j j'} - \max(b_j, b_{j'})$;
+\item $(i, \bar j)$: $M$-witness $2t < M_{i, \tau(j)} - a_i$ and $L < M_{i, \tau(j)} - b_j$, or $N$-witness $2\bar t < N_{\sigma(i), j} - b_j$ and $L < N_{\sigma(i), j} - a_i$.
+\end{enumerate}
+
+Each pair-witness imposes optional strict upper bounds $t < \alpha_w(u, v)$, $\bar t < \beta_w(u, v)$, and $L < \kappa_w(u, v)$ (with absent bounds interpreted as $+\infty$). For any subset $Q \subseteq [n] \sqcup [m]$ with $|Q| = k + 1 > \max(n, m)$ and any symmetric choice $w$ of pair witnesses on $Q$, taking the minima $\alpha(Q, w)$, $\beta(Q, w)$, $\kappa(Q, w)$ over distinct $u, v \in Q$ produces a finite value $\kappa(Q, w) < +\infty$, because $|Q| > \max(n, m)$ forces a mixed pair $(i, \bar j)$ in $Q$. Setting $\lambda(Q, w) = 0$ if any of $\alpha, \beta, \kappa$ is nonpositive and $\lambda(Q, w) = \min\bigl(\kappa(Q, w), \alpha(Q, w) + \beta(Q, w)\bigr)$ otherwise, for every $L \ge 0$ there exists $t \in [0, L]$ satisfying all constraints of $(Q, w)$ if and only if $L < \lambda(Q, w)$: necessity is immediate from $L = t + \bar t$, while for sufficiency one sets $t = 0$ if $\beta = +\infty$, $t = L$ if $\alpha = +\infty$, and $t = L \alpha / (\alpha + \beta) \in [0, L]$ if both $\alpha, \beta \in (0, +\infty)$. This proves Theorem~\ref{thm:found}(2) (Lemma~6.1 of~\cite{PGGPBRM26}). Moreover, whenever $\sigma(i) = j$ and $\tau(j) = i$, the mixed pair $(i, \bar j)$ admits neither witness ($M_{i i} \le a_i + 2t$ and $N_{j j} \le b_j + 2\bar t$), so every subset $P \subseteq [n]$ with $\tau(\sigma(i)) = i$ for all $i \in P$ forces $|Q| \le n + m - |P|$ along the entire path (Lemma~8.4 of~\cite{PGGPBRM26}), giving
+\begin{equation}\label{eq:mutual}
+\Lambda_k(\sigma, \tau) = E(\sigma, \tau) \qquad \text{whenever } k \ge n + m - |P|.
+\end{equation}
+
+Each entry among $E(\sigma, \tau)$ and $\lambda(Q, w)$ has either the form $|M_{i_1 i_2} - N_{j_1 j_2}|$ or the form $(M_{i_1 i_2} - M_{i_1 i_1}) / 2 + (N_{j_1 j_2} - N_{j_1 j_1}) / 2$ (including $0$ and single halves when the other pair lies on the diagonal), so every $\Lambda_k(\sigma, \tau)$ belongs to the union $D(M, N)$ of these two sets, which has cardinality at most $2 n^2 m^2$ and lies in $\frac{1}{2}\Z$ when $M$ and $N$ have integer entries (Lemma~7.1 of~\cite{PGGPBRM26}).
+
+\begin{proof}[Proof of Theorem~\ref{thm:found}\textup{(4)}]
+Fix $(\sigma, \tau)$, put $L = E(\sigma, \tau)$, and consider the unpruned path $C^{\sigma, \tau, 2L}(s)$ for $s \in [0, 2L]$ with $\bar s = 2L - s$. Let $Q \subseteq [n] \sqcup [m]$ be a strict antichain of $C^{\sigma, \tau, 2L}(s)$. If $s \le L$ (so $s \le \bar s$ and $2L \le 2\bar s$), then $\iota_M : Q \to [n]$ is injective: for $(i, \bar j)$ with $\tau(j) = i$, we have $M_{i i} = a_i \le a_i + 2s$ and $N_{\sigma(\tau(j)), j} \le b_j + 2L \le b_j + 2\bar s$; for distinct $(\bar j, \bar j')$ with $\tau(j) = \tau(j')$, we have $M_{\tau(j), \tau(j)} \le b_j + L \le \max(b_j, b_{j'}) + 2L$ and $N_{j j'} \le \max(N_{j, \sigma(\tau(j))}, N_{\sigma(\tau(j')), j'}) \le \max(b_j, b_{j'}) + 2L \le \max(b_j, b_{j'}) + 2\bar s$. Thus $|Q| \le n \le k$. Symmetrically, if $s \ge L$ (so $\bar s \le s$), then $\iota_N : Q \to [m]$ is injective, yielding $|Q| \le m \le k$. Therefore $\Lambda_k(\sigma, \tau) \le 2L$, and minimizing over $(\sigma, \tau)$ gives $d_k(T, S) \le 2 d_I(T, S)$.
+\end{proof}
+
+\subsection{Intrinsic length and the normal-form identity}\label{subsec:normalform}
+
+For a path $\gamma : [0, 1] \to \MT_k$ with $\gamma(0) = T$ and $\gamma(1) = S$, let $L_{d_I}(\gamma) = \sup \sum_{\nu = 0}^{r - 1} d_I(\gamma(s_\nu), \gamma(s_{\nu + 1}))$ over all finite partitions $0 = s_0 \le s_1 \le \cdots \le s_r = 1$; requiring $\gamma$ to be $d_I$-continuous on $[0, 1]$ and rectifiable ($L_{d_I}(\gamma) < \infty$), define $d_k(T, S) = \inf_\gamma L_{d_I}(\gamma)$. For any $(\sigma, \tau)$ and $L = \Lambda_k(\sigma, \tau)$, setting $\gamma(0) = T$, $\gamma(1) = S$, and $\gamma(s) = \cT(C^{\sigma, \tau, L}(s L))$ for $s \in (0, 1)$ yields a path in $\MT_k$ with $d_I(\gamma(s_1), \gamma(s_2)) \le L |s_1 - s_2|$ for all $s_1, s_2 \in [0, 1]$ (by labelled stability and $d_I(T, \cT(A)) = d_I(S, \cT(B)) = 0$), hence a rectifiable $d_I$-continuous path obeying $L_{d_I}(\gamma) \le L$ and $d_k(\gamma(s_1), \gamma(s_2)) \le L |s_1 - s_2|$.
+
+Conversely, let $\gamma$ be any rectifiable $d_I$-continuous path in $\MT_k$ from $T$ to $S$ with $L = L_{d_I}(\gamma)$. The partial variation $\ell(s)$ of $\gamma$ on $[0, s]$ is additive ($\ell(a) + \var_{[a, b]}(\gamma) = \ell(b)$ for $0 \le a \le b \le 1$, proved by clamping partitions with $\min(\cdot, a)$ and $\max(\cdot, a)$) and continuous on $[0, 1]$ with $\ell(0) = 0$ and $\ell(1) = L$. If $L = 0$, then $d_I(T, S) = 0$ produces $(\sigma, \tau)$ with $E(\sigma, \tau) = 0$, and $\cT(A) \cong T \in \MT_k$ forces $\Lambda_k(\sigma, \tau) = 0$. If $L > 0$, then for each integer $p \ge 1$ the intermediate value theorem supplies $0 = s_0 \le s_1 \le \cdots \le s_p = 1$ with $\ell(s_\nu) = \nu L / p$, so consecutive steps admit $(L / p)$-interleavings. Composing their prefixes and suffixes produces, for every $0 \le \nu \le p$ with $t_\nu = \nu L / p$, a $t_\nu$-interleaving $(F_\nu, G_\nu)$ between $T$ and $U_\nu = \gamma(s_\nu)$ and an $(L - t_\nu)$-interleaving $(F'_\nu, G'_\nu)$ between $U_\nu$ and $S$ satisfying $F'_\nu \circ F_\nu = F_p$ and $G_\nu \circ G'_\nu = G_p$. Extracting the leaf maps $(\sigma_p, \tau_p)$ of the $L$-interleaving $(F_p, G_p)$ gives $E(\sigma_p, \tau_p) \le L$. Setting $z_i = F_\nu(p_i)$ and $z_{\bar j} = G'_\nu(p_j)$ in $U_\nu$ (of height $\theta_u(t_\nu)$), whenever $z_u \preceq z_v$ the point $G_\nu(z_v)$ is a common ancestor of $p_{\iota_M(u)}$ and $p_{\iota_M(v)}$ of height $\theta_v(t_\nu) + t_\nu$, while $F'_\nu(z_v)$ is a common ancestor of $p_{\iota_N(u)}$ and $p_{\iota_N(v)}$ of height $\theta_v(t_\nu) + (L - t_\nu)$, forcing $C^{\sigma_p, \tau_p, L}_{u v}(t_\nu) \le \theta_v(t_\nu)$ by~\eqref{eq:maxpath}. Every strict antichain $Q$ of $C^{\sigma_p, \tau_p, L}(t_\nu)$ therefore yields pairwise incomparable points $\{z_u : u \in Q\}$ in $U_\nu \in \MT_k$, so $|Q| \le k$. By finiteness of $[m]^{[n]} \times [n]^{[m]}$, some pair $(\sigma, \tau)$ occurs for infinitely many $p$; since $|C_{u v}(t) - C_{u v}(t_\nu)| \le |t - t_\nu| \le L / p$ for $\nu = \lfloor p t / L \rfloor$ and strict antichain inequalities are open in $t$, we obtain $\Lambda_k(\sigma, \tau) \le L$. Consequently $d_k(T, S) = \min_{\sigma, \tau} \Lambda_k(\sigma, \tau)$, the realizing path satisfies $d_k(\gamma(s_1), \gamma(s_2)) = |s_1 - s_2| d_k(T, S)$ by the triangle inequality for $d_k$, and for $k \ge n + m - 1$ combining Theorem~\ref{thm:found}(1) with~\eqref{eq:mutual} for $P = \{i_0\}$ gives $d_k(T, S) = d_I(T, S)$ (Proposition~5.2 and Theorems~A and~B of~\cite{PGGPBRM26}).
+
+\section{Canonical Combs, the Two-Leaf Regime, and Deep Isolation}\label{sec:combs}
+
+Before presenting the counterexamples, we establish a general source-redirection lemma and prove Theorem~\ref{thm:exact} in full; exact preservation for $n \le 2$ in Theorem~\ref{thm:refute}(3) follows immediately.
+
+\begin{lemma}[Source subtree redirection]\label{lem:redirect}
+Let $M$ on $[n]$ and $N$ on $[m]$ be cophenetic, let $i_0$ be a lowest leaf of $M$, let $(\sigma, \tau)$ satisfy $E(\sigma, \tau) \le L$, and let $j_1 \in Z = \{j \in [m] : N_{j, \sigma(i_0)} \le a_{i_0} + L\}$. Define $\sigma_1 : [n] \to [m]$ by $\sigma_1(i_0) = j_1$ and $\sigma_1(i) = \sigma(i)$ for $i \ne i_0$. Then $E(\sigma_1, \tau) \le L$, $\{j \in [m] : N_{j, j_1} \le a_{i_0} + L\} = Z$, and for every $t \in [0, L]$ every strict antichain of $C^{\sigma_1, \tau, L}(t)$ is also a strict antichain of $C^{\sigma, \tau, L}(t)$.
+\end{lemma}
+
+\begin{proof}
+Equivalence of $N_{j, j_1} \le a_{i_0} + L$ and $N_{j, \sigma(i_0)} \le a_{i_0} + L$ is immediate from $N_{j_1, \sigma(i_0)} \le a_{i_0} + L$ and ultrametricity. For~\eqref{eq:endcost}: we have $N_{j_1, \sigma(i')} \le \max(a_{i_0} + L, M_{i_0 i'} + L) = M_{i_0 i'} + L$; likewise $M_{i_0, \tau(j_1)} \le \max(M_{i_0, \tau(\sigma(i_0))}, M_{\tau(\sigma(i_0)), \tau(j_1)}) \le \max(a_{i_0} + 2L, N_{\sigma(i_0), j_1} + L) = a_{i_0} + 2L$; and if $\tau(j) = i_0$, then $a_{i_0} \le b_j + L$ so $N_{j, j_1} \le \max(N_{j, \sigma(i_0)}, N_{\sigma(i_0), j_1}) \le \max(b_j + 2L, a_{i_0} + L) = b_j + 2L$. Finally, let $t \in [0, L]$ and suppose $u \ne v$ admits a strict witness under $(\sigma_1, \tau)$. Any $M$-witness is unchanged, and any $N$-witness differing between $\sigma_1$ and $\sigma$ involves $i_0$, hence satisfies $N_{j_1, z} > a_{i_0} + L$ (where $z = \sigma(i')$ or $z = j$); since $N_{j_1, \sigma(i_0)} \le a_{i_0} + L < N_{j_1, z}$, ultrametricity gives $N_{\sigma(i_0), z} = N_{j_1, z}$, so the same $N$-witness holds under $(\sigma, \tau)$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:exact}\textup{(1)}]
+Let $L = d_k(T, S)$ and suppose $\Lambda_k(\sigma, \tau) = L$. By~\eqref{eq:endcost}, $M_{i_0, \tau(\sigma(i_0))} \le a_{i_0} + 2L$. Since $M_{i_0, i} > a_{i_0} + 2L$ for every $i \ne i_0$, we must have $\tau(\sigma(i_0)) = i_0$, and minimizing over $(\sigma, \tau)$ gives $d_k^{\anch}(M, N, i_0) = d_k(T, S)$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:exact}\textup{(2)} and the $n \le 2$ case of Theorem~\ref{thm:refute}\textup{(3)}]
+Assume $M$ is a canonical comb with trunk lowest leaf $i_0$, so $a_{i_0} \le a_i$ for all $i$ and $M_{i i'} = \max(M_{i_0, i}, M_{i_0, i'})$ for all distinct $i, i' \ne i_0$ (in particular, $M_{i_0, i} \le M_{i x}$ whenever $i \ne i_0$ and $x \ne i$). Let $(\sigma, \tau)$ achieve $L = \Lambda_k(\sigma, \tau) = d_k(T, S)$, and put $Z = \{j \in [m] : N_{j, \sigma(i_0)} \le a_{i_0} + L\} \ni \sigma(i_0)$.
+
+If some $j_1 \in Z$ satisfies $\tau(j_1) = i_0$, Lemma~\ref{lem:redirect} yields an anchored pair $(\sigma_1, \tau)$ with $\tau(\sigma_1(i_0)) = \tau(j_1) = i_0$ and $\Lambda_k(\sigma_1, \tau) \le L$. Otherwise $\tau(j) \ne i_0$ for all $j \in Z$. Choose $j_0 \in Z$ minimizing $M_{i_0, \tau(j)}$ over $Z$, replace $\sigma$ by the redirected map $\sigma_1$ sending $i_0 \mapsto j_0$ (still $L$-feasible with $\tau$ and with the same ball $Z = \{j : N_{j, j_0} \le a_{i_0} + L\}$ by Lemma~\ref{lem:redirect}), and write $i_* = \tau(j_0) \ne i_0$, so $M_{i_0, i_*} \le a_{i_0} + 2L$ and $M_{i_0, i_*} \le M_{i_0, \tau(j)}$ for all $j \in Z$. Set $Z_* = \{j \in Z : \tau(j) = i_*\} \ni j_0$ and define the selective target surgery
+\begin{equation}\label{eq:combsurg}
+\tau_*(j) = \begin{cases}
+i_0, & \text{if } j \in Z_*, \\
+\tau(j), & \text{if } j \notin Z_*.
+\end{cases}
+\end{equation}
+Clearly $\tau_*(\sigma_1(i_0)) = \tau_*(j_0) = i_0$. We check $E(\sigma_1, \tau_*) \le L$: for $j \in Z_*$ and $j' \in Z \setminus Z_*$, $\tau(j') \notin \{i_0, i_*\}$ and the comb law plus minimality give $M_{i_0, \tau(j')} = \max(M_{i_0, i_*}, M_{i_0, \tau(j')}) = M_{i_*, \tau(j')} \le N_{j j'} + L$; for $j \in Z_*$ and $j' \notin Z$, $N_{j j'} = N_{j_0 j'} > a_{i_0} + L$ and $M_{i_0, \tau(j')} \le \max(M_{i_0, i_*}, M_{i_*, \tau(j')}) \le \max(a_{i_0} + 2L, N_{j_0 j'} + L) = N_{j j'} + L$; for $\sigma_1(i) \in Z_*$ with $i \notin \{i_0, i_*\}$, $M_{i, i_0} = M_{i_0, i} \le M_{i, i_*} \le a_i + 2L$, whereas $M_{i_*, i_0} - a_{i_*} \le M_{i_0, i_*} - a_{i_0} \le 2L$; and for $j \in Z_*$, $N_{j, j_0} \le a_{i_0} + L \le b_j + 2L$.
+
+Now fix $t \in [0, L]$ ($\bar t = L - t$) and let $Q \subseteq [n] \sqcup [m]$ be a strict antichain of $C_* = C^{\sigma_1, \tau_*, L}(t)$. If $Q$ is already a strict antichain of $C = C^{\sigma_1, \tau, L}(t)$, then $|Q| \le k$. Suppose otherwise, and inspect any pair $u \ne v$ in $Q$ incomparable in $C_*$ but comparable in $C$. Its $C_*$-witness must be an $M$-witness altered by $\tau_* \ne \tau$: for $(i, \bar j)$ with $j \in Z_*$, we have $i \ne i_0$ (as $M_{i_0 i_0} \le a_{i_0} + 2t$), and if $i \ne i_*$ then $M_{i, i_0} \le M_{i, i_*}$, so necessarily $i = i_*$; for $(\bar j, \bar j')$ with $j \in Z_*$, we have $j' \notin Z_*$ (as $a_{i_0} \le b_j + L$), and if $\tau(j') \notin \{i_0, i_*\}$ then $M_{i_0, \tau(j')} \le \max(M_{i_0, i_*}, M_{i_0, \tau(j')}) = M_{i_*, \tau(j')}$, so necessarily $j' \notin Z$ and $\tau(j') = i_*$. Hence $Q_Z = \{j \in Z_* : \bar j \in Q\}$ is nonempty, forcing $i_0 \notin Q$ (since for $j \in Q_Z$, $\tau_*(j) = i_0$ and $N_{j_0 j} \le a_{i_0} + L$).
+
+\emph{Case 1:} Some $j_1 \in Q_Z$ satisfies $b_{j_1} + 2\bar t > a_{i_0} + L$ (equivalently $b_{j_1} + L > a_{i_0} + 2t$). Then $Q_Z = \{j_1\}$, since any $j_2 \in Q_Z \setminus \{j_1\}$ has $\tau_*(j_1) = \tau_*(j_2) = i_0$ and $N_{j_1 j_2} \le \max(N_{j_1 j_0}, N_{j_0 j_2}) \le a_{i_0} + L < b_{j_1} + 2\bar t$. Put $Q' = (Q \setminus \{\bar j_1\}) \cup \{i_0\}$, so $|Q'| = |Q|$. Pairs in $Q \setminus \{\bar j_1\}$ avoid $Q_Z$ and stay incomparable in $C$. For any $w \in Q \setminus \{\bar j_1\}$, if $\{\bar j_1, w\}$ has an $M$-witness in $C_*$, then $M_{i_0, \iota_M(w)} > b_{j_1} + L > a_{i_0} + 2t$ (together with $> a_i + 2t$ if $w = i$, or $> b_{j'} + L$ if $w = \bar j'$), yielding an $M$-witness for $\{i_0, w\}$ in $C$; if it has an $N$-witness, then $N_{j_1, \iota_N(w)} > b_{j_1} + 2\bar t > a_{i_0} + L \ge N_{j_1 j_0}$, so $N_{j_0, \iota_N(w)} = N_{j_1, \iota_N(w)}$, yielding an $N$-witness for $\{i_0, w\}$ in $C$. Hence $|Q| = |Q'| \le k$.
+
+\emph{Case 2:} Every $j \in Q_Z$ satisfies $b_j + 2\bar t \le a_{i_0} + L$. Let $B_Q$ be the nonempty set of $u \in Q$ such that $\{u, \bar j\}$ is comparable in $C$ for some $j \in Q_Z$ with $u \ne \bar j$. If $u = i_* \in B_Q$ (with witness $j \in Q_Z$), failure of the $N$-witness gives $N_{\sigma_1(i_*), j} \le \max(b_j + 2\bar t, a_{i_*} + L) = a_{i_*} + L$, hence $N_{\sigma_1(i_*), j_0} \le a_{i_*} + L$, while the $C_*$ $M$-witness gives $M_{i_0, i_*} > a_{i_*} + 2t \ge a_{i_0} + 2t$ and $M_{i_0, i_*} > b_j + L$. If $u = \bar j' \in B_Q$ (so $j' \notin Z$, $\tau(j') = i_*$, witness $j \in Q_Z$), failure of the $N$-witness gives $a_{i_0} + L < N_{j_0 j'} = N_{j j'} \le \max(b_j, b_{j'}) + 2\bar t$, forcing $N_{j_0 j'} \le b_{j'} + 2\bar t$ and hence $b_{j'} + L > a_{i_0} + 2t$, so again $M_{i_0, i_*} > \max(b_j, b_{j'}) + L > a_{i_0} + 2t$ and $M_{i_0, i_*} > b_j + L$. Next, $|B_Q| = 1$: for $i_*$ and $\bar j'$ in $B_Q$, we have $\tau_*(j') = i_*$ and $N_{\sigma_1(i_*), j'} \le \max(a_{i_*} + L, b_{j'} + 2\bar t)$; for distinct $\bar j'_1, \bar j'_2 \in B_Q$, we have $\tau_*(j'_1) = \tau_*(j'_2) = i_*$ and $N_{j'_1 j'_2} \le \max(b_{j'_1}, b_{j'_2}) + 2\bar t$, each contradicting the $C_*$-antichain property. Writing $B_Q = \{u_1\}$ with witness $j_a \in Q_Z$, set $Q' = (Q \setminus \{u_1\}) \cup \{i_0\}$ ($|Q'| = |Q|$). Pairs in $Q \setminus \{u_1\}$ avoid $B_Q$ and remain incomparable in $C$. For $w \in Q \setminus \{u_1\}$:
+\begin{itemize}[leftmargin=2em]
+\item if $w = i$, then $\{i, \bar j_a\}$ in $C_*$ gives either $M_{i_0, i} > a_i + 2t \ge a_{i_0} + 2t$ or $N_{j_0, \sigma_1(i)} = N_{\sigma_1(i), j_a} > a_i + L \ge a_{i_0} + L$;
+\item if $w = \bar j'$ with $j' \in Z_*$, then $\tau(j') = i_*$, $M_{i_0, i_*} > a_{i_0} + 2t$, and either $j' = j_a$ (so $M_{i_0, i_*} > b_{j_a} + L$) or $b_{j'} + 2\bar t < N_{j' j_a} \le a_{i_0} + L$ (so $b_{j'} + L < a_{i_0} + 2t < M_{i_0, i_*}$);
+\item if $w = \bar j'$ with $j' \in Z \setminus Z_*$, then $M_{i_0, \tau(j')} \ge M_{i_0, i_*} > a_{i_0} + 2t$, and $\{\bar j_a, \bar j'\}$ in $C_*$ gives either $M_{i_0, \tau(j')} > b_{j'} + L$ or $b_{j'} + 2\bar t < N_{j_a j'} \le a_{i_0} + L$ (whence $b_{j'} + L < a_{i_0} + 2t < M_{i_0, \tau(j')}$);
+\item if $w = \bar j'$ with $j' \notin Z$, then $N_{j_0 j'} > a_{i_0} + L$, so either $N_{j_0 j'} > b_{j'} + 2\bar t$ (an $N$-witness for $\{i_0, \bar j'\}$) or $b_{j'} + 2\bar t \ge N_{j_0 j'} = N_{j_a j'} > a_{i_0} + L$, forcing an $M$-witness $M_{i_0, \tau(j')} > b_{j'} + L > a_{i_0} + 2t$ from $\{\bar j_a, \bar j'\}$.
+\end{itemize}
+Thus $Q'$ is a strict antichain of $C$, yielding $|Q| \le k$ and $\Lambda_k(\sigma_1, \tau_*) \le L$. When $n \le 2$, no two distinct elements exist in $[n] \setminus \{i_0\}$, so every cophenetic matrix is a canonical comb at any lowest leaf $i_0$. In addition, for $n = 2$ and $i_0 \notin \tau(Z)$, one may select $j_0 = \sigma(i_0)$, in which case $\sigma_1 = \sigma$ and $\tau_* = \tau'$ agrees with the full-radius surgery~\eqref{eq:fullsurg}.
+\end{proof}
+
+\section{Adaptive Half-Radius Surgery and the \texorpdfstring{Sharp $3 / 2$ Bound}{Sharp 3/2 Bound}}\label{sec:threehalves}
+
+Full-radius surgery~\eqref{eq:fullsurg} can inflate $\Lambda_k$ by a factor of $2$ because sending every $j \in Z$ to $i_0$ destroys pairwise comparisons across the entire ball $N_{j, \sigma(i_0)} \le a_{i_0} + L$ while raising $M$-witness heights from $M_{x, \tau(j)}$ to $M_{x, i_0} \le a_{i_0} + 2L$. Shrinking the surgery radius from $L$ to $L / 2$, recentering the ball at a minimizer $j_0 \in Z$ of $M_{i_0, \tau(j)}$, and converting only those $j$ in the half-radius ball whose attachment height $M_{i_0, \tau(j)}$ ties the minimum $M_{i_0, \tau(j_0)}$ balances the reverse-distortion cost $(a_{i_0} + 2L) - (a_{i_0} + L / 2) = \frac{3}{2} L$ against the interior capacity constraint across all three intervals $[0, L / 2]$, $(L / 2, L)$, and $[L, 3L / 2]$.
+
+\begin{proof}[Proof of Theorem~\ref{thm:three-halves}\textup{(1)}]
+Let $L = \Lambda_k(\sigma, \tau)$ and $Z = \{j \in [m] : N_{j, \sigma(i_0)} \le a_{i_0} + L\} \ni \sigma(i_0)$. Select $j_0 \in Z$ minimizing $M_{i_0, \tau(j)}$ over $Z$, put $i_* = \tau(j_0)$, and define $\sigma_\sharp$ by redirecting $i_0 \mapsto j_0$ via Lemma~\ref{lem:redirect} (so $(\sigma_\sharp, \tau)$ is $L$-feasible with $Z = \{j : N_{j, j_0} \le a_{i_0} + L\}$ and $M_{i_0, i_*} \le a_{i_0} + 2L$). Define
+\begin{equation}\label{eq:wsharp}
+W_\sharp = \{j_0\} \cup \bigl\{j \in [m] : N_{j, j_0} \le a_{i_0} + \tfrac{1}{2} L \text{ and } M_{i_0, \tau(j)} = M_{i_0, i_*}\bigr\} \subseteq Z,
+\end{equation}
+and set $\tau_\sharp(j) = i_0$ for $j \in W_\sharp$ and $\tau_\sharp(j) = \tau(j)$ for $j \notin W_\sharp$. Immediately $\tau_\sharp(\sigma_\sharp(i_0)) = \tau_\sharp(j_0) = i_0$.
+
+If $M_{i_0, i_*} \le a_{i_0}$ (covering both $i_* = i_0$ and $L = 0$), then for every $j \in W_\sharp$ and $x \in [n]$ we have $M_{i_0, \tau(j)} = M_{i_0, i_*} \le a_{i_0} \le \min(M_{x, i_0}, M_{x, \tau(j)})$, so ultrametricity yields $M_{x, i_0} = M_{x, \tau(j)}$ identically; hence $E(\sigma_\sharp, \tau_\sharp) \le L$ and $C^{\sigma_\sharp, \tau_\sharp, L}(t) = C^{\sigma_\sharp, \tau, L}(t)$ for all $t \in [0, L]$, giving $\Lambda_k(\sigma_\sharp, \tau_\sharp) \le L \le \frac{3}{2} L$.
+
+Assume now that $M_{i_0, i_*} > a_{i_0}$, so $L > 0$, and put $L' = \frac{3}{2} L$. Record two properties of~\eqref{eq:wsharp}:
+\begin{itemize}[leftmargin=2.4em]
+\item[\textup{(P1)}] Every pair of distinct $j_1, j_2 \in W_\sharp$ obeys $N_{j_1 j_2} \le a_{i_0} + \frac{1}{2} L$ and thus $M_{\tau(j_1), \tau(j_2)} \le a_{i_0} + \frac{3}{2} L$.
+\item[\textup{(P2)}] For every $j \in W_\sharp$ and $j' \notin W_\sharp$, either \textup{(a)}~$N_{j_0 j'} > a_{i_0} + \frac{1}{2} L$ and $N_{j j'} = N_{j_0 j'}$, or \textup{(b)}~$N_{j_0 j'} \le a_{i_0} + \frac{1}{2} L$ (so $j' \in Z$), $M_{i_0, \tau(j')} > M_{i_0, i_*} = M_{i_0, \tau(j)}$, and hence $M_{\tau(j), \tau(j')} = M_{i_0, \tau(j')}$.
+\end{itemize}
+
+First we verify $E(\sigma_\sharp, \tau_\sharp) \le L'$. Forward distortion is at most $L \le L'$. For reverse distortion with $j \in W_\sharp$ and $j' \notin W_\sharp$: in case~(P2a), $M_{i_0, \tau(j')} \le \max(M_{i_0, i_*}, M_{i_*, \tau(j')}) \le \max(a_{i_0} + 2L, N_{j_0 j'} + L) \le N_{j_0 j'} + \frac{3}{2} L = N_{j j'} + L'$; in case~(P2b), $M_{i_0, \tau(j')} = M_{\tau(j), \tau(j')} \le N_{j j'} + L \le N_{j j'} + L'$; and for $j, j' \in W_\sharp$, $a_{i_0} \le b_j + L \le N_{j j'} + L'$. For composition: if $\sigma_\sharp(i) \in W_\sharp$, then $M_{i, i_0} \le \max(M_{i, \tau(\sigma_\sharp(i))}, M_{i_0, i_*}) \le \max(a_i + 2L, a_{i_0} + 2L) = a_i + 2L \le a_i + 2L'$; and if $j \in W_\sharp$, then $N_{j, j_0} \le a_{i_0} + L \le b_j + 2L \le b_j + 2L'$.
+
+Next fix $s \in [0, L']$ with $\bar s = L' - s$, and let $Q \subseteq [n] \sqcup [m]$ be a strict antichain of $C_\sharp = C^{\sigma_\sharp, \tau_\sharp, L'}(s)$. Put $Q_W = \{j \in W_\sharp : \bar j \in Q\}$. Whenever $t \in [0, L]$ satisfies $t \le s$ and $L - t \le \bar s$, every strict witness in $C_\sharp$ between two labels outside $\{\bar j : j \in W_\sharp\}$ remains valid in $C^{\sigma_\sharp, \tau, L}(t)$ because $2t \le 2s$, $2(L - t) \le 2\bar s$, and $L < L'$. Thus if $Q_W = \emptyset$, then $Q$ is a strict antichain of $C^{\sigma_\sharp, \tau, L}(\min(L, s))$ and $|Q| \le k$. Assume henceforth that $Q_W \ne \emptyset$. Then $i_0 \notin Q$ (for $j \in Q_W$, $\tau_\sharp(j) = i_0$ and $N_{j_0 j} \le a_{i_0} + L < a_{i_0} + L'$), and no two labels in $Q_W$ admit an $M$-witness in $C_\sharp$ (as $a_{i_0} \le b_j + L < b_j + L'$). We analyze three regimes for $s$.
+
+\emph{Regime I: $s \in [L, L']$ (so $\bar s \ge 0$).} We show $Q$ is a strict antichain of $C^{\sigma_\sharp, \tau, L}(L)$ ($t = L$, $L - t = 0$). Every $N$-witness in $C_\sharp$ persists at $(L, L)$, including all pairs of distinct $\bar j_1, \bar j_2 \in Q_W$. For $(i, \bar j)$ ($j \in Q_W$) with an $M$-witness in $C_\sharp$, $M_{i, i_0} > a_i + 2s \ge a_{i_0} + 2L \ge M_{i_0, \tau(j)}$, so $M_{i, \tau(j)} = M_{i, i_0} > \max(a_i + 2L, b_j + L)$. For $(\bar j, \bar j')$ ($j \in Q_W$, $j' \notin W_\sharp$) with an $M$-witness $M_{i_0, \tau(j')} > \max(b_j, b_{j'}) + \frac{3}{2} L$: in case~(P2b), $M_{\tau(j), \tau(j')} = M_{i_0, \tau(j')}$ applies directly; in case~(P2a), either $N_{j j'} > \max(b_j, b_{j'})$ (an $N$-witness at $t = L$) or $\max(b_j, b_{j'}) \ge N_{j_0 j'} > a_{i_0} + \frac{1}{2} L$, giving $M_{i_0, \tau(j')} > a_{i_0} + 2L \ge M_{i_0, \tau(j)}$ and hence $M_{\tau(j), \tau(j')} = M_{i_0, \tau(j')}$ again. Thus $|Q| \le k$.
+
+\emph{Regime II: $s \in [0, L / 2]$ (so $\bar s \ge L$).} Here $|Q_W| = 1$: distinct $j_1, j_2 \in Q_W$ would require $N_{j_1 j_2} > b_{j_1} + 2\bar s \ge b_{j_1} + 2L \ge a_{i_0} + L$, contradicting~(P1). Writing $Q_W = \{j_a\}$, the set $Q' = (Q \setminus \{\bar j_a\}) \cup \{i_0\}$ is a strict antichain of $C^{\sigma_\sharp, \tau, L}(0)$ ($t = 0$, $L - t = L \le \bar s$). Pairs in $Q \setminus \{\bar j_a\}$ persist by monotonicity. For $i \in [n]$ with $i \in Q$: an $M$-witness for $\{i, \bar j_a\}$ gives $M_{i_0, i} > a_i + 2s \ge \max(a_{i_0}, a_i)$, while an $N$-witness gives $N_{\sigma_\sharp(i), j_a} > a_i + L' > a_{i_0} + L \ge N_{j_a j_0}$ and hence $N_{j_0, \sigma_\sharp(i)} = N_{\sigma_\sharp(i), j_a} > \max(a_{i_0}, a_i) + L$. For $j' \notin W_\sharp$ with $\bar j' \in Q$: an $M$-witness for $\{\bar j_a, \bar j'\}$ gives $M_{i_0, \tau(j')} > \max(b_{j_a}, b_{j'}) + L' > \max(a_{i_0}, b_{j'} + L)$ (using $a_{i_0} \le b_{j_a} + L$), while an $N$-witness gives $N_{j_a j'} > \max(b_{j_a}, b_{j'}) + 2\bar s \ge \max(a_{i_0} + L, b_{j'} + 2L)$ and hence $N_{j_0 j'} = N_{j_a j'}$. Thus $|Q| = |Q'| \le k$.
+
+\emph{Regime III: $s \in (L / 2, L)$.} Set $t = s \in [0, L]$ and $\bar t = L - s$, so $\bar s = \bar t + \frac{1}{2} L > \bar t$, and compare $C_\sharp$ with $C = C^{\sigma_\sharp, \tau, L}(s)$.
+
+\emph{Subcase IIIa:} Some $j_a \in Q_W$ obeys $b_{j_a} + 2\bar t > a_{i_0} + \frac{1}{2} L$. Then $Q_W = \{j_a\}$ by~(P1) (as $2\bar s > 2\bar t$), and $Q' = (Q \setminus \{\bar j_a\}) \cup \{i_0\}$ is a strict antichain of $C$: for $i \in Q$, an $M$-witness gives $M_{i_0, i} > a_i + 2s \ge \max(a_{i_0}, a_i) + 2s$, while an $N$-witness gives $N_{\sigma_\sharp(i), j_a} > b_{j_a} + 2\bar t + L > a_{i_0} + \frac{3}{2} L > a_{i_0} + L \ge N_{j_a j_0}$ and $N_{j_0, \sigma_\sharp(i)} = N_{\sigma_\sharp(i), j_a} > \max(a_{i_0}, a_i) + L$; for $\bar j' \in Q$ ($j' \notin W_\sharp$), an $M$-witness gives $M_{i_0, \tau(j')} > b_{j'} + L$ and $M_{i_0, \tau(j')} > b_{j_a} + \frac{3}{2} L > a_{i_0} + 2L - 2\bar t = a_{i_0} + 2s$, while an $N$-witness gives $N_{j_a j'} > \max(b_{j'} + 2\bar t, b_{j_a} + 2\bar t + L) > \max(b_{j'} + 2\bar t, a_{i_0} + L)$ and $N_{j_0 j'} = N_{j_a j'}$.
+
+\emph{Subcase IIIb:} Every $j \in Q_W$ obeys $b_j + 2\bar t \le a_{i_0} + \frac{1}{2} L$. Then every $j \in Q_W$ also obeys $N_{j j_0} \le a_{i_0} + \frac{1}{2} L$ (including $j = j_0$) and $b_j + L \le a_{i_0} + 2s - \frac{1}{2} L < a_{i_0} + 2s$. Moreover, whenever $j_1 \ne j_2$ lie in $Q_W$, their $N$-witness in $C_\sharp$ and~(P1) force $a_{i_0} + 2\bar t = a_{i_0} - L + 2\bar s \le b_{j_1} + 2\bar s < N_{j_1 j_2} \le a_{i_0} + \frac{1}{2} L$, so $2s > \frac{3}{2} L$ and $M_{\tau(j_1), \tau(j_2)} \le N_{j_1 j_2} + L \le a_{i_0} + \frac{3}{2} L < a_{i_0} + 2s$.
+
+If $Q$ is already a strict antichain of $C$, then $|Q| \le k$. Otherwise let $B_Q$ be the nonempty set of $u \in Q \setminus \{\bar j : j \in W_\sharp\}$ comparable in $C$ with some $\bar j$ ($j \in Q_W$). Each $u \in B_Q$ satisfies $M_{i_0, i_*} > a_{i_0} + 2s$ and one of two alternatives:
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=2.2em]
+\item $u = i \in [n]$: from failure of both $C$-witnesses with $j \in Q_W$, $M_{i, \tau(j)} \le a_i + 2s < M_{i, i_0}$ (since $b_j + L < a_i + 2s$), so $M_{i, i_0} = M_{i_0, \tau(j)} = M_{i_0, i_*} > a_{i_0} + 2s$, and $N_{\sigma_\sharp(i), j} \le \max(b_j + 2\bar t, a_i + L) = a_i + L$, giving $N_{\sigma_\sharp(i), j_0} \le a_i + L$.
+\item $u = \bar j'$ ($j' \notin W_\sharp$): case~(P2b) is excluded (since $M_{\tau(j), \tau(j')} = M_{i_0, \tau(j')}$ preserves the $M$-witness), so~(P2a) holds with $a_{i_0} + \frac{1}{2} L < N_{j_0 j'} = N_{j j'} \le \max(b_j, b_{j'}) + 2\bar t = b_{j'} + 2\bar t$ (hence $b_j < b_{j'}$ and $b_{j'} + \frac{3}{2} L > a_{i_0} + 2s$), while $M_{\tau(j), \tau(j')} \le b_{j'} + L < b_{j'} + \frac{3}{2} L < M_{i_0, \tau(j')}$ yields $M_{i_0, \tau(j')} = M_{i_0, i_*} > a_{i_0} + 2s$.
+\end{enumerate}
+
+Furthermore, $|B_Q| = 1$: for distinct $u_1, u_2 \in B_Q$ with witnesses $j_1, j_2 \in Q_W$, the bounds $N_{\sigma_\sharp(i), j_0} \le a_i + L < a_i + L'$ and $N_{j_0 j'} \le b_{j'} + 2\bar t < b_{j'} + 2\bar s$ block any $N$-witness for $\{u_1, u_2\}$ in $C_\sharp$ via the triangle through $j_0$, while the four-point $M$-chain through $\tau(j_1)$ and $\tau(j_2)$, together with $M_{\tau(j_1), \tau(j_2)} < a_{i_0} + 2s$ when $j_1 \ne j_2$ and $a_{i_0} + 2s < b_{j'} + L'$ in~(ii), blocks any $M$-witness in $C_\sharp$, contradiction.
+
+Writing $B_Q = \{u_1\}$ and choosing any $j_a \in Q_W$, put $Q' = (Q \setminus \{u_1\}) \cup \{i_0\}$. Pairs in $Q \setminus \{u_1\}$ avoid $B_Q$ and stay incomparable in $C$. For $w \in Q \setminus \{u_1\}$: if $w = i$, then $\{i, \bar j_a\}$ gives $M_{i_0, i} > a_i + 2s$ or $N_{j_0, \sigma_\sharp(i)} = N_{\sigma_\sharp(i), j_a} > a_i + L$; if $w = \bar j'$ with $j' \in W_\sharp$, then $M_{i_0, \tau(j')} = M_{i_0, i_*} > a_{i_0} + 2s > b_{j'} + L$; if $w = \bar j'$ in case~(P2b), then $M_{i_0, \tau(j')} > M_{i_0, i_*} > a_{i_0} + 2s$ and $\{\bar j_a, \bar j'\}$ gives either $M_{i_0, \tau(j')} > b_{j'} + L$ or $b_{j'} + 2\bar t < N_{j_a j'} \le a_{i_0} + \frac{1}{2} L$ (so $b_{j'} + L < a_{i_0} + 2s$); and if $w = \bar j'$ in case~(P2a), then either $N_{j_0 j'} > \max(b_{j'} + 2\bar t, a_{i_0} + L)$ (an $N$-witness), or $N_{j_0 j'} \le b_{j'} + 2\bar t$ (forcing an $M$-witness $M_{i_0, \tau(j')} > b_{j'} + \frac{3}{2} L > \max(b_{j'} + L, a_{i_0} + 2s)$ from $\{\bar j_a, \bar j'\}$), or $b_{j'} + 2\bar t < N_{j_0 j'} \le a_{i_0} + L$ (so $j' \in Z$, $M_{i_0, \tau(j')} \ge M_{i_0, i_*} > a_{i_0} + 2s$, and $\{\bar j_a, \bar j'\}$ yields either $M_{i_0, \tau(j')} > b_{j'} + L$ or $b_{j'} + 2\bar t + L < N_{j_0 j'} \le a_{i_0} + L$, giving $b_{j'} + L < a_{i_0} + 2s$). Thus $Q'$ is a strict antichain of $C$, $|Q| \le k$, and~\eqref{eq:pointwise-32}--\eqref{eq:global-32} follow.
+\end{proof}
+
+\section{Counterexamples, Classification, and Sharp Distortion Suprema}\label{sec:counter}
+
+We now prove Theorem~\ref{thm:refute} and Parts~(2)--(3) of Theorem~\ref{thm:three-halves}.
+
+\begin{proof}[Proof of Theorem~\ref{thm:refute}\textup{(1)--(2)} and trunk sharpness in Theorem~\ref{thm:exact}\textup{(2)}]
+Both $M_*$ and $N_*$ in~\eqref{eq:mstar} are reduced cophenetic with lowest leaf $0$. Since $M_{*, \tau(0), \tau(0)} - N_{*, 0, 0} = 2$, we have $d_3(T_*, S_*) \ge d_I(T_*, S_*) \ge 2$. The unanchored pair $\sigma = (0, 0, 1)$, $\tau = (1, 2)$ satisfies $E(\sigma, \tau) = 2$ (as $M_{*, 0, 1} - 2 = 4$ and $M_{*, 1, 2} - 3 = 2$) and has two mutual pairs $\{1, 2\}$, so $\Lambda_3(\sigma, \tau) = 2$ by~\eqref{eq:mutual}, giving $d_I(T_*, S_*) = d_3(T_*, S_*) = 2$. Conversely, if $\tau(j_0) = 0$ and $\Lambda_3(\sigma, \tau) = L < 3$, then for the other index $j_1 \ne j_0$ we cannot have $\tau(j_1) \ne 0$ (else $M_{*, 0, \tau(j_1)} - N_{*, j_0 j_1} = 6 - 3 = 3 \le L$), so $\tau = (0, 0)$. At $t = L / 2 \in [0, L]$, the $4$-element subset $Q = \{1, 2, \bar 0, \bar 1\}$ is a strict antichain of $C^{\sigma, \tau, L}(L / 2)$ since $2 + L < 5 = M_{*, 1, 2}$, $0 + L < 3 = N_{*, 0, 1}$, and $\max(2 + L, L) < 6 = M_{*, i, 0}$ for $i \in \{1, 2\}$, contradiction. Combining $3 \le d_3^{\img}(M_*, N_*, 0)$ with~\eqref{eq:global-32} gives $d_3^{\img}(M_*, N_*, 0) = d_3^{\anch}(M_*, N_*, 0) = 3$. Moreover, $M_*$ is not a canonical comb at $0$ because $M_{*, 1, 2} = 5 \ne 6 = \max(M_{*, 0, 1}, M_{*, 0, 2})$, whereas for $i_0 = 1$ the unique non-trunk pair $\{0, 2\}$ obeys $M_{*, 0, 2} = 6 = \max(6, 5)$ and symmetrically for $i_0 = 2$, yielding $d_3^{\anch}(M_*, N_*, 1) = d_3^{\anch}(M_*, N_*, 2) = 2$ by Theorem~\ref{thm:exact}(2).
+
+For $q \ge 3$ and $(M_q, N_q)$ in~\eqref{eq:mq}, both matrices are reduced with strictly unique lowest leaves $0$ and distinct heights $2q < 2q + 1 < 2q + 2 < 5q < 6q$ and $0 < 1 < 3q$. Every $\tau$ obeys $M_{q, \tau(0), \tau(0)} - N_{q, 0, 0} \ge 2q$, and $\sigma_0 = (0, 0, 0)$, $\tau_0 = (0, 0)$ obeys $E(\sigma_0, \tau_0) = 2q$, so $d_I(T_q, S_q) = 2q$. If $\tau(j_0) = 0$ and $\Lambda_3(\sigma, \tau) = L < 3q - 3 / 2$, then $L \ge 2q \ge 6$ and $\tau = (0, 0)$ (else $6q - 3q = 3q \le L$); taking $t = (L - 1 / 2) / 2 \in (0, L)$ gives $2t = L - 1 / 2 < 3q - 2$ and $2(L - t) = L + 1 / 2 < 3q - 1$, making $Q = \{1, 2, \bar 0, \bar 1\}$ a strict antichain because $(2q + 2) + 2t < 5q$, $1 + 2(L - t) < 3q$, and $\max((2q + 2) + 2t, 1 + L) < 6q$, contradiction. Conversely, for $(\sigma_0, \tau_0)$ at $L_a = 3q - 3 / 2$ and any $t \in [0, L_a]$, label $0$ is comparable with $\bar 0, \bar 1$, while $\{1, 2, \bar 0, \bar 1\}$ cannot be a strict antichain since $2t < 3q - 2$ and $2(L_a - t) < 3q - 1$ sum to $2 L_a < 6q - 3$. Hence $d_3^{\img}(M_q, N_q, 0) = d_3^{\anch}(M_q, N_q, 0) = 3q - 3 / 2$. Finally, $\sigma = (0, 0, 1)$, $\tau = (1, 2)$ has two mutual pairs and $E(\sigma, \tau) = 2q + 1$, giving $d_3 \le 2q + 1$, whereas every $(\sigma, \tau)$ either has $\tau(0) = 0$ (so $\Lambda_3 \ge 3q - 3 / 2 > 2q + 1$) or $\tau(0) \in \{1, 2\}$ (so $E \ge 2q + 1$), giving $d_3(T_q, S_q) = 2q + 1$ and~\eqref{eq:mq-sep}.
+\end{proof}
+
+\begin{proposition}[Universal non-exact counterexample families]\label{prop:universal}
+Let $n \ge 3$, $m \ge 2$, and $\max(n, m) \le k \le n + m - 2$.
+\begin{enumerate}[label=\textup{(\arabic*)},leftmargin=2.2em]
+\item If $k \ge m + 1$, then for every $\delta \in [0, 1 / 4]$ there exist reduced $M$ on $[n]$ and $N$ on $[m]$ (with lowest leaves $0$, strictly unique whenever $\delta > 0$) obeying $2 \le d_I \le d_k \le 2 + \delta$ and $3 - \delta \le d_k^{\img}(M, N, 0) \le d_k^{\anch}(M, N, 0)$; at $\delta = 0$, $d_I = d_k = 2$ and $d_k^{\img} = d_k^{\anch} = 3$.
+\item If $k = m \ge n$, then for every $\delta \in (0, 1 / 8]$ there exist reduced $M$ on $[n]$ and $N$ on $[m]$ with strictly unique lowest leaves $0$ obeying $2 \le d_I \le d_m \le 2 + 2\delta$ and $3 - \delta \le d_m^{\img}(M, N, 0) \le d_m^{\anch}(M, N, 0)$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+(1) Put $p = n + m - 2 - k \ge 0$, $n_0 = n - p \ge 3$, and $m_0 = m - p \ge 2$. Define $M$ with diagonal $M_{0 0} = 2$, $M_{i i} = 2 + \delta$ ($1 \le i < n_0$), $M_{i i} = 10$ ($i \ge n_0$), and off-diagonal $M_{i i'} = 100$ if $\max(i, i') \ge n_0$, $M_{i i'} = 6$ if $\min(i, i') = 0$ and $\max(i, i') < n_0$, and $M_{i i'} = 5$ otherwise. Define $N$ with diagonal $N_{0 0} = 0$, $N_{j j} = \delta$ ($1 \le j < m_0$), $N_{j j} = 10$ ($j \ge m_0$), and off-diagonal $N_{j j'} = 100$ if $\max(j, j') \ge m_0$ and $N_{j j'} = 3$ otherwise. Both are reduced cophenetic, and $d_I \ge M_{\tau(0), \tau(0)} - 0 \ge 2$. Pairing tail leaves via $n_0 + r \leftrightarrow m_0 + r$ ($0 \le r < p$) and setting $\sigma(2) = 1$, $\sigma(i) = 0$ ($i < n_0$, $i \ne 2$), $\tau(0) = 1$, $\tau(j) = 2$ ($1 \le j < m_0$) gives $E(\sigma, \tau) \le 2 + \delta$ and $p + 2$ mutual pairs $\{1, 2\} \cup \{n_0, \ldots, n - 1\}$, so $d_k \le \Lambda_k(\sigma, \tau) \le 2 + \delta$ by~\eqref{eq:mutual}. Conversely, if $\tau(j_0) = 0$ and $\Lambda_k(\sigma, \tau) = L < 3 - \delta$: we cannot have $j_0 \ge m_0$ (else $N_{j_0, \sigma(0)} \le 10 + 2L < 16 < 100$ forces $\sigma(0) = j_0$ and $N_{j_0 j_0} - M_{0 0} = 8 \le L$); every $j < m_0$ obeys $\tau(j) < n_0$ (else $10 - \delta \le L$) and hence $\tau(j) = 0$ (else $M_{0, \tau(j)} - N_{j_0 j} = 6 - 3 = 3 \le L$). At $t = L / 2$, the set $Q = ([n] \setminus \{0\}) \cup \{\bar 0, \ldots, \overline{m_0 - 1}\}$ of size $(n - 1) + m_0 = k + 1$ is a strict antichain ($2 + \delta + L < 5$, $\delta + L < 3$, $2 + \delta + L < 6$, and $10 + L < 100$), contradiction. Setting $\delta = 0$ and applying~\eqref{eq:global-32} gives $d_I = d_k = 2$ and $d_k^{\img} = d_k^{\anch} = 3$.
+
+(2) When $k = m \ge n \ge 3$, put $p = n - 3 \ge 0$ and $m_0 = m - p \ge 3$. Define $M$ as in~(1) with $n_0 = 3$, and alter $N$ on the single head pair $\{m_0 - 2, m_0 - 1\}$ by setting $N_{m_0 - 2, m_0 - 1} = 3\delta \in (\delta, 3)$, leaving all other head off-diagonals equal to $3$ and tail entries $(10, 100)$. Then $M, N$ are reduced with strictly unique lowest leaves $0$, and the same $(\sigma, \tau)$ satisfies $E(\sigma, \tau) \le L_0 = 2 + 2\delta$ (as $0 < m_0 - 2$ gives $N_{0 j} = 3$ for $1 \le j < m_0$, while $\tau(j) = 2$ for $1 \le j < m_0$). Along $C^{\sigma, \tau, L_0}(t)$ ($t \in [0, L_0]$), every strict antichain $Q$ omits at least one element from each of the $p$ tail mutual pairs $\{3 + r, \overline{m_0 + r}\}$. If $t \le 2 + \delta$, then $\delta + 2(L_0 - t) \ge 3\delta = N_{m_0 - 2, m_0 - 1}$ renders $\{\overline{m_0 - 2}, \overline{m_0 - 1}\}$ comparable, which together with the mutual pairs $\{1, \bar 0\}$ and $\{2, \bar 1\}$ (and, when $m_0 = 3$ and $2 \in Q$, comparability of $\{2, \bar 2\}$ since $N_{1 2} = 3\delta < 2 + \delta + L_0$) exhibits $n = p + 3$ distinct labels outside $Q$, so $|Q| \le m$. If $t > 2 + \delta$, then $2 + \delta + 2t > 6$ renders $0$ comparable with $1, 2, \bar 0$, so either $0 \in Q$ (excluding $1, 2, \bar 0$) or $0 \notin Q$ (excluding $0$ plus one label each from $\{1, \bar 0\}$ and $\{2, \bar 1\}$), again giving $|Q| \le m$. Hence $2 \le d_I \le d_m \le 2 + 2\delta$. Finally, if $\tau(j_0) = 0$ and $\Lambda_m(\sigma, \tau) = L < 3 - \delta$, then $j_0 < m_0$ as above; since $N_{j_0, 0} = 3$ when $j_0 \ne 0$, we get $\tau(0) = 0$, and then $N_{0 j} = 3$ gives $\tau(j) = 0$ for all $j < m_0 - 1$. At $t = L / 2$, the subset $Q = ([n] \setminus \{0\}) \cup \{\bar 0, \ldots, \overline{m_0 - 2}\}$ (omitting $\overline{m_0 - 1}$, so every distinct pair of right labels in $Q$ has $N_{j_1 j_2} = 3$) has size $(n - 1) + (m_0 - 1) = m + 1$ and is a strict antichain, contradiction.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:refute}\textup{(3)} and Theorem~\ref{thm:three-halves}\textup{(2)--(3)}]
+In Theorem~\ref{thm:refute}(3), if $k \ge n + m - 1$ then $d_k^{\anch} = d_k = d_I$ by Theorem~\ref{thm:found}(1), Theorem~\ref{thm:found}(3), and~\eqref{eq:mutual}, while if $n \le 2$ then $d_k^{\anch} = d_k$ by Section~\ref{sec:combs}; thus (d) implies (a), which implies (b) and (c). Conversely, if (d) fails, then $n \ge 3$, $k \le n + m - 2$, and hence $m \ge 2$ (as $k \ge n$); taking $\delta = 1 / 8$ in Proposition~\ref{prop:universal} yields reduced trees with strictly unique lowest leaves and $d_k \le 9 / 4 < 23 / 8 \le d_k^{\img}$, refuting~(c). For Theorem~\ref{thm:three-halves}(2), non-isomorphic reduced pairs with strictly unique lowest leaves exist for all $n, m \ge 1$ (set $M_{i i} = i$, $N_{j j} = j + 1$, and off-diagonal entries $n + m + 10$, giving $d_k \ge d_I \ge 1$); the upper bound $1$ or $3 / 2$ comes from Theorem~\ref{thm:refute}(3) and~\eqref{eq:global-32}, while taking $\delta = \min(1 / 8, \varepsilon / 4)$ in Proposition~\ref{prop:universal} gives $d_k^{\anch} / d_k \ge (3 - \delta) / (2 + 2\delta) > 3 / 2 - \varepsilon$ for every $\varepsilon > 0$, with attainment at $\delta = 0$ when $k \ge m + 1$.
+
+For Theorem~\ref{thm:three-halves}(3), given $L = \Lambda_k(\sigma, \tau)$ and $\tau'$ as in~\eqref{eq:fullsurg}, combining $E(\sigma, \tau') \le L$ from Section~\ref{subsec:raytree} with Theorem~\ref{thm:found}(4) yields $\Lambda_k(\sigma, \tau') \le 2 E(\sigma, \tau') \le 2L$. On $M = \bigl(\begin{smallmatrix} 2 & 6 \\ 6 & 2 \end{smallmatrix}\bigr)$ and $N = \bigl(\begin{smallmatrix} 0 & 4 \\ 4 & 0 \end{smallmatrix}\bigr)$ with $\sigma = (0, 0)$ and $\tau = (1, 0)$, one has $E(\sigma, \tau) = 2$, and both $\{1, \bar 0\}$ (mutual) and $\{0, \bar 1\}$ ($M_{0 0} = 2$, $N_{0 1} = 4 \le 2 + 2$) are comparable for all $t \in [0, 2]$, so $\Lambda_2(\sigma, \tau) = d_2 = d_2^{\anch} = 2$. Because $N_{0 0} = 0 \le 4$ and $N_{1 0} = 4 \le 2 + 2$, formula~\eqref{eq:fullsurg} sets $\tau' = (0, 0)$, for which $\{1, \bar 0, \bar 1\}$ is a strict antichain at $t = L / 2$ whenever $L < 4$ ($L < 4 = N_{0 1}$ and $2 + L < 6 = M_{1 0}$), giving $\Lambda_2(\sigma, \tau') = 4$.
+\end{proof}
+
+\section{Two-Sided Simultaneous Anchoring and Either-Side Failure}\label{sec:twosided}
+
+\begin{proof}[Proof of Theorem~\ref{thm:twosided}\textup{(1)}]
+Let $(\sigma_0, \tau_0)$ achieve $L = E(\sigma_0, \tau_0) = d_I(T, S)$, and let $i_0, j_0$ be lowest leaves of $M, N$. Apply three successive full-radius surgeries~\eqref{eq:fullsurg}: first $\tau_1 = \tau'_{M, N, \sigma_0, \tau_0, L, i_0}$ (keeping $\sigma_0$), second $\sigma_1 = \tau'_{N, M, \tau_1, \sigma_0, L, j_0}$ (keeping $\tau_1$, by symmetry of~\eqref{eq:endcost}), and third $\tau_2 = \tau'_{M, N, \sigma_1, \tau_1, L, i_0}$ (keeping $\sigma_1$). By Section~\ref{subsec:raytree}, $E(\sigma_1, \tau_2) \le L$, $\sigma_1(\tau_1(j_0)) = j_0$, and $\tau_2(\sigma_1(i_0)) = i_0$. To verify $\sigma_1(\tau_2(j_0)) = j_0$: if $N_{j_0, \sigma_1(i_0)} > a_{i_0} + L$, then $\tau_2(j_0) = \tau_1(j_0)$ and $\sigma_1(\tau_1(j_0)) = j_0$; if $N_{j_0, \sigma_1(i_0)} \le a_{i_0} + L$ and $M_{i_0, \tau_1(j_0)} \le b_{j_0} + L$, then $\tau_2(j_0) = i_0$ and $\sigma_1(i_0) = j_0$; finally, if $N_{j_0, \sigma_1(i_0)} \le a_{i_0} + L$ and $M_{i_0, \tau_1(j_0)} > b_{j_0} + L$, then $\sigma_1(i_0) = \sigma_0(i_0)$, so the first step already gave $\tau_1(j_0) = i_0 = \tau_2(j_0)$, and again $\sigma_1(\tau_2(j_0)) = \sigma_1(\tau_1(j_0)) = j_0$.
+
+To enumerate the set $\cA_2$ of pairs $(\sigma, \tau)$ with $\tau(\sigma(i_0)) = i_0$ and $\sigma(\tau(j_0)) = j_0$, partition $\cA_2$ according to whether $\sigma(i_0) = j_0$. Pairs with $\sigma(i_0) = j_0$ satisfy $\tau(j_0) = i_0$ and leave the remaining $n - 1$ values of $\sigma$ and $m - 1$ values of $\tau$ free, giving $m^{n - 1} n^{m - 1}$ pairs. Pairs with $\sigma(i_0) = j_1 \ne j_0$ necessarily satisfy $\tau(j_0) = i_1 \ne i_0$ (hence exist only when $n, m \ge 2$), prescribe $\sigma(i_0) = j_1$, $\sigma(i_1) = j_0$, $\tau(j_0) = i_1$, $\tau(j_1) = i_0$, and leave $n - 2$ values of $\sigma$ and $m - 2$ values of $\tau$ free across $(m - 1)(n - 1)$ choices of $(j_1, i_1)$, yielding~\eqref{eq:twosided-count}. For direct mutual pairing, consider the reduced $3$-leaf matrices
+\begin{equation}\label{eq:dirmutual}
+M = \begin{pmatrix} 0 & 10 & 10 \\ 10 & 1 & 4 \\ 10 & 4 & 1 \end{pmatrix}, \qquad
+N = \begin{pmatrix} 0 & 10 & 4 \\ 10 & 1 & 10 \\ 4 & 10 & 1 \end{pmatrix},
+\end{equation}
+each with strictly unique lowest leaf $0$. Taking $\sigma = (1, 0, 0)$ and $\tau = (1, 0, 1)$ gives $E(\sigma, \tau) = 1$, while any $L < 1$ forces $\sigma(0) = 0$, $\tau(0) = 0$, $\tau(2) = 0$, and $N_{2 0} - N_{2 2} = 3 \le 2L$, so $d_I = 1$. Whenever $\sigma(0) = 0$ and $\tau(0) = 0$, any $L < 3 / 2$ forces $M_{0, \tau(2)} \le 4 + L < 10$, hence $\tau(2) = 0$ and $3 \le 2L$, whereas $\sigma = (0, 1, 1)$ and $\tau = (0, 1, 0)$ achieve $E = 3 / 2$, giving $d_I^{\dir}(M, N, 0, 0) = 3 / 2$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:twosided}\textup{(2)}]
+For any simultaneously anchored pair $(\sigma, \tau)$ from Theorem~\ref{thm:twosided}(1), Theorem~\ref{thm:found}(4) gives $d_k^{\both} \le \Lambda_k(\sigma, \tau) \le 2 E(\sigma, \tau) = 2 d_I \le 2 d_k$, and~\eqref{eq:mutual} with $P = \{i_0\}$ gives $d_k^{\both} = d_I = d_k$ when $k \ge n + m - 1$. Necessity of $k \ge n + m - 1$ or $\max(n, m) \le 2$ follows from Theorem~\ref{thm:refute}(3) and the symmetry $\Lambda_k(N, M; \tau, \sigma) = \Lambda_k(M, N; \sigma, \tau)$ under $t \mapsto L - t$. For sufficiency when $\max(n, m) \le 2$, if $n = 1$ or $m = 1$ then $n + m - 1 = \max(n, m) \le k$, so let $n = m = 2$. Start from $(\sigma, \tau)$ with $\tau(\sigma(i_0)) = i_0$ and $\Lambda_k(\sigma, \tau) \le L = d_k(T, S)$ (Theorem~\ref{thm:refute}(3)), and suppose $\sigma(\tau(j_0)) \ne j_0$. Whenever $\tau \equiv i_0$ (so $\sigma(i_0) \ne j_0$), inspecting the $S$-side ball $Z_S = \{i \in [2] : M_{i, i_0} \le b_{j_0} + L\}$ either locates $i_1 \in Z_S$ with $\sigma(i_1) = j_0$ (in which case Lemma~\ref{lem:redirect} redirects $\tau(j_0) \mapsto i_1$ while keeping $\tau(\sigma(i_0)) = i_0$) or satisfies $j_0 \notin \sigma(Z_S)$ (in which case the $n = 2$ observation ending Section~\ref{sec:combs} replaces $\sigma$ by $\sigma' = \tau'_{N, M, \tau, \sigma, L, j_0}$ keeping $\tau \equiv i_0$, so $\sigma'(\tau(j_0)) = j_0$ and $\tau(\sigma'(i_0)) = i_0$). If instead $\tau$ is nonconstant, then $\sigma(i_0) \ne j_0$, $\tau(j_0) \ne i_0$, and $\sigma(\tau(j_0)) \ne j_0$, so $j_0 \notin \sigma([2])$; applying the $S$-side $n = 2$ full-radius surgery produces $\sigma'$ with $\Lambda_k(\sigma', \tau) \le L$ and $\sigma'(\tau(j_0)) = j_0$, and either $\tau(\sigma'(i_0)) = i_0$ or $\sigma'(i_0) = j_0$, so $\sigma' \equiv j_0$, reducing to the constant case with $T$ and $S$ interchanged.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:twosided}\textup{(3)}]
+On $[6]$, define two-block reduced cophenetic matrices $M$ and $N$ with inter-block entry $100$: in $M$, block $\{0, 1, 2, 3\}$ has diagonal $(0, 2, 2, 10)$ with $M_{i, 3} = 40$ ($i < 3$), $M_{0, 1} = M_{0, 2} = 18$, $M_{1, 2} = 16$, and block $\{4, 5\}$ has diagonal $(2, 2)$ with $M_{4, 5} = 8$; in $N$, block $\{0, 1, 2\}$ has diagonal $(0, 2, 2)$ with $N_{0, 1} = N_{0, 2} = 18$, $N_{1, 2} = 16$, and block $\{3, 4, 5\}$ has diagonal $(2, 2, 10)$ with $N_{j, 5} = 40$ ($j \in \{3, 4\}$) and $N_{3, 4} = 8$. Both trees have strictly unique lowest leaf $0$ of height $0 < 2$.
+
+Every pair $(\sigma, \tau)$ with $E(\sigma, \tau) \le L < 10$ satisfies $\sigma(3) = 5$, $\tau(5) = 3$, $\sigma(\{0, 1, 2\}) \subseteq \{3, 4\}$, $\sigma(\{4, 5\}) \subseteq \{0, 1, 2\}$, $\tau(\{0, 1, 2\}) \subseteq \{4, 5\}$, and $\tau(\{3, 4\}) \subseteq \{0, 1, 2\}$: the composition bounds force $\tau(\sigma(3)) = 3$ and $\sigma(\tau(5)) = 5$; $\sigma(3) < 3$ would force $\tau(0) = 3$ and $10 \le L$, while $\sigma(3) \in \{3, 4\}$ would force $\tau(3) = \tau(4) = 3$, $\sigma(0) \in \{3, 4\}$, and $M_{0, 3} = 40 \le 2L$, so $\sigma(3) = 5$ and $\tau(5) = 3$, and the remaining inclusions follow from the barriers $40$ and $100$.
+
+The simultaneously anchored pair $\sigma_0 = (3, 3, 3, 5, 0, 0)$, $\tau_0 = (4, 4, 4, 0, 0, 3)$ achieves $E(\sigma_0, \tau_0) = 8$, while $L < 8$ is impossible (if $0 \in \{\tau(3), \tau(4)\}$ then $\tau(3) = \tau(4) = 0$ and $(M_{1, 0} - 2) / 2 = 8$; if $\tau(3) = \tau(4) \in \{1, 2\}$ then $(M_{0, \tau(3)} - 0) / 2 = 9$; if $\{\tau(3), \tau(4)\} = \{1, 2\}$ then $M_{1, 2} - N_{3, 4} = 8$), so $d_I(T, S) = 8$. Next, if $0 \in \tau([6])$ and $\Lambda_7(\sigma, \tau) = L < 10$, block separation forces $\tau(3) = \tau(4) = 0$ (else $18 - 8 = 10 \le L$), and at $t = \frac{7}{10} L$ ($2t < 14$, $2\bar t < 6$) the $8$-element set $\{1, 2, 3, \bar 0, \bar 1, \bar 2, \bar 3, \bar 4\}$ is a strict antichain, giving $d_7^{\img}(M, N, 0) \ge 10$. Symmetrically, if $0 \in \sigma([6])$ and $\Lambda_7(\sigma, \tau) = L < 10$, block separation forces $\sigma(4) = \sigma(5) = 0$, and at $t = \frac{3}{10} L$ ($2t < 6$, $2\bar t < 14$) the $8$-element set $\{0, 1, 2, 3, 4, 5, \bar 1, \bar 2\}$ is a strict antichain, giving $d_7^{\img}(N, M, 0) \ge 10$. Conversely, $(\sigma_0, \tau_0)$ is $7$-feasible at $L = 10$: for every $t \in [0, 10]$, $\{3, \bar 5\}$ contributes at most $1$ element to any strict antichain, $\{0, 1, 2, \bar 3, \bar 4\}$ contributes at most $3$ (as $2 + 2t < 16$ and $2 + 2(10 - t) < 8$ cannot both hold), and $\{4, 5, \bar 0, \bar 1, \bar 2\}$ contributes at most $3$ (as $2 + 2t < 8$ and $2 + 2(10 - t) < 16$ cannot both hold), summing to $7$. Thus $d_7^{\img}(M, N, 0) = d_7^{\img}(N, M, 0) = d_7^{\both}(M, N, 0, 0) = 10$. Finally, the unanchored pair $\sigma = (3, 3, 4, 5, 1, 2)$, $\tau = (4, 4, 5, 1, 2, 3)$ has five mutual pairs $\{1, 2, 3, 4, 5\}$ and $E(\sigma, \tau) = 9$, giving $d_7 \le 9$, whereas any $(\sigma, \tau)$ either obeys $\tau(\sigma(0)) = 0$ ($\Lambda_7 \ge 10$) or $\tau(\sigma(0)) \ne 0$ ($E \ge M_{0, \tau(\sigma(0))} / 2 \ge 9$), yielding $d_7(T, S) = 9$ and~\eqref{eq:eitherside}.
+\end{proof}
+
+\section{Formal Verification in Lean 4}\label{sec:lean}
+
+Every definition, lemma, and theorem in Sections~\ref{sec:intro}--\ref{sec:twosided} is mechanized from first principles in the single 8,932-line Lean~4 module \texttt{Arxiv261205838.lean} (namespace \leandecl{Arxiv261205838}) using the sole Mathlib import \leandecl{Mathlib.Topology.Instances.Real.Lemmas}, with zero \texttt{sorry}, zero custom axioms, zero computational reflection, and zero heartbeat overrides, relying only on the standard Lean kernel axioms \leandecl{propext}, \leandecl{Classical.choice}, and \leandecl{Quot.sound}. All 21 exported theorem signatures are independently validated against pure-Mathlib target declarations in \texttt{Challenge.lean} via the Lean \texttt{comparator} tool.
+
+\subsection{Core definitions}\label{subsec:leandefs}
+
+The public definitions in \texttt{Arxiv261205838.lean} organize the theory into three tactic-free layers:
+\begin{itemize}[leftmargin=2em]
+\raggedright
+\item \emph{Topological merge trees and intrinsic distances.} Matrices obeying \leandecl{IsCophenetic} (together with reduced matrices \leandecl{IsReducedCophenetic} and strict antichains \leandecl{IsStrictAntichain}) define topological ray quotients \leandecl{RayTree} (formed by quotienting \leandecl{RayPoint} by \leandecl{raySetoid}, endowed with the topologies \leandecl{rayPointTopology} and \leandecl{rayTreeTopology}, height \leandecl{treeHeight}, ancestor order \leandecl{treeAnc}, upward shift \leandecl{treeShift}, and leaf predicate \leandecl{IsTreeLeaf}), packaged as \leandecl{FiniteMergeTree} and \leandecl{treeOfMatrix} with leaf bound \leandecl{HasAtMostLeaves} and isomorphism relation \leandecl{IsMergeTreeIso}. Continuous ancestor-preserving interleavings (\leandecl{IsInterleaving}) define the interleaving distance \leandecl{interleavingDist}, and rectifiable $d_I$-continuous paths (\leandecl{IsUnitPartition}, \leandecl{variationSums}, \leandecl{IsRectifiableCapPath}, and \leandecl{pathLength}) define the intrinsic leaf-constrained distance \leandecl{intrinsicDist}.
+\item \emph{Maximum paths and witness thresholds.} The endpoint predicate \leandecl{EndpointCostLe}, cost \leandecl{endpointCost}, paired matrices \leandecl{pairedLeft} and \leandecl{pairedRight}, and interpolating matrix \leandecl{maxPathMat} define \leandecl{capacityThreshold}. The closed-form threshold formula is encoded by \leandecl{WitnessHolds}, the optional upper bounds \leandecl{witnessAlpha}, \leandecl{witnessBeta}, and \leandecl{witnessKappa}, the pair evaluation \leandecl{pairWitnessValue}, and the finite maximum \leandecl{witnessThreshold}, while \leandecl{candidateFinset} defines the set $D(M, N)$.
+\item \emph{Anchoring variants, surgeries, and witnesses.} The leaf and comb predicates are given by \leandecl{IsLowestLeaf}, \leandecl{IsStrictLowestLeaf}, and \leandecl{IsCanonicalCombAt}; the restricted minima are \leandecl{anchoredDist}, \leandecl{imageAnchoredDist}, \leandecl{twoSidedAnchoredDist}, and \leandecl{directAnchoredInterleavingDist}; the three leaf-map surgeries are \leandecl{fullRadiusSurgery}, \leandecl{redirectSource}, and \leandecl{adaptiveHalfRadiusTarget}; the multiplicative distortion ratio sets are given by \leandecl{anchoringDistortionSet} and \leandecl{strictAnchoringDistortionSet}; and the explicit counterexamples are given by \leandecl{minCounterexampleM}, \leandecl{minCounterexampleN}, \leandecl{strictFamilyM}, \leandecl{strictFamilyN}, \leandecl{surgerySharpM}, \leandecl{surgerySharpN}, \leandecl{eitherSideM}, and \leandecl{eitherSideN}.
+\end{itemize}
+
+\subsection{Inventory of exported theorems}\label{subsec:leanthms}
+
+Table~\ref{tab:lean} lists all twenty-one exported theorems in ascending line order within the module \texttt{Arxiv261205838.lean}.
+
+\begin{table}[ht]
+\centering
+\caption{Alignment between paper statements and exported theorems in \texttt{Arxiv261205838.lean}.}\label{tab:lean}
+\footnotesize
+\begin{tabular}{@{}llr@{}}
+\toprule
+Paper statement & Lean declaration (\leandecl{Arxiv261205838.*}) & Line \\
+\midrule
+Theorem~\ref{thm:found}(1) (leaves, antichains) & \leandecl{leafCount_eq_maxAntichain} & \texttt{\#L795} \\
+Theorem~\ref{thm:found}(1) ($d_I$, anchoring) & \leandecl{interleavingDist_eq_min_endpointCost} & \texttt{\#L1230} \\
+Theorem~\ref{thm:found}(2) (witness formula) & \leandecl{capacityThreshold_eq_witnessThreshold} & \texttt{\#L1937} \\
+Theorem~\ref{thm:found}(3) (normal form, geodesics) & \leandecl{normal_form_and_intrinsicDist_formula} & \texttt{\#L3418} \\
+Theorem~\ref{thm:found}(3) ($D(M, N)$, half-integers) & \leandecl{intrinsicDist_mem_candidateSet} & \texttt{\#L3888} \\
+Theorem~\ref{thm:found}(4) ($\Lambda_k \le 2 E$) & \leandecl{capacityThreshold_le_two_mul_endpointCost} & \texttt{\#L3953} \\
+Theorem~\ref{thm:exact}(2) (canonical combs) & \leandecl{anchoredDist_eq_of_canonicalComb} & \texttt{\#L4602} \\
+Theorem~\ref{thm:refute}(3) ($n \le 2$ exactness) & \leandecl{anchoredDist_eq_of_two_leaves} & \texttt{\#L4624} \\
+Theorem~\ref{thm:exact}(1) (isolated lowest leaf) & \leandecl{anchoredDist_eq_of_isolated_lowestLeaf} & \texttt{\#L4642} \\
+Theorem~\ref{thm:three-halves}(1) (adaptive surgery) & \leandecl{adaptive_surgery_three_halves_bound} & \texttt{\#L4671} \\
+Theorem~\ref{thm:three-halves}(1) (universal $3 / 2$ bound) & \leandecl{anchoredDist_le_three_halves_intrinsicDist} & \texttt{\#L5323} \\
+Theorems~\ref{thm:refute}(1), \ref{thm:exact}(2) ($(M_*, N_*)$) & \leandecl{minimal_counterexample_three_two_three} & \texttt{\#L5456} \\
+Theorem~\ref{thm:refute}(2) (strict family $(M_q, N_q)$) & \leandecl{strict_lowest_leaf_family_three_two_three} & \texttt{\#L5608} \\
+Proposition~\ref{prop:universal} (non-exact regimes) & \leandecl{universal_counterexample_all_regimes} & \texttt{\#L6985} \\
+Theorem~\ref{thm:refute}(3) (four-way criterion) & \leandecl{anchoring_preserves_capacity_iff} & \texttt{\#L7129} \\
+Theorem~\ref{thm:refute} (main disproof) & \leandecl{lowest_leaf_anchoring_not_preserved} & \texttt{\#L7172} \\
+Theorem~\ref{thm:three-halves}(2) (distortion supremum) & \leandecl{sharp_anchoring_distortion_supremum} & \texttt{\#L7262} \\
+Theorem~\ref{thm:three-halves}(3) (surgery factor $2$) & \leandecl{remark_surgery_sharp_factor_two} & \texttt{\#L7325} \\
+Theorem~\ref{thm:twosided}(1) (two-sided $d_I$, counts) & \leandecl{twoSided_anchoring_interleavingDist} & \texttt{\#L7601} \\
+Theorem~\ref{thm:twosided}(2) (two-sided $d_k$ criterion) & \leandecl{twoSided_anchoring_preserves_capacity_iff} & \texttt{\#L7870} \\
+Theorem~\ref{thm:twosided}(3) ($(6, 6, 7)$ either-side) & \leandecl{eitherSide_anchoring_strict_counterexample} & \texttt{\#L8760} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{99}
+
+\bibitem{AFNSW18}
+P.~K. Agarwal, K.~Fox, A.~Nath, A.~Sidiropoulos, and Y.~Wang, \emph{Computing the Gromov--Hausdorff distance for metric trees}, ACM Trans. Algorithms \textbf{14} (2018), no.~2, Art.~24, 1--20, \url{https://doi.org/10.1145/3185466}.
+
+\bibitem{BL15}
+U.~Bauer and M.~Lesnick, \emph{Induced matchings and the algebraic stability of persistence barcodes}, J. Comput. Geom. \textbf{6} (2015), no.~2, 162--191, \url{https://doi.org/10.20382/jocg.v6i2a9}.
+
+\bibitem{BG26}
+D.~Beers and G.~Grindstaff, \emph{Intrinsic bottleneck distance for merge trees}, preprint (2025; revised 2026), arXiv:2509.02755, \url{https://doi.org/10.48550/arXiv.2509.02755}.
+
+\bibitem{BL25}
+D.~Beers and J.~Leygonie, \emph{The fiber of persistent homology for trees}, J. Appl. Comput. Topol. \textbf{9} (2025), no.~3, Art.~22, \url{https://doi.org/10.1007/s41468-025-00213-z}.
+
+\bibitem{CMRRS13}
+G.~Cardona, A.~Mir, F.~Rossell\'o, L.~Rotger, and D.~S\'anchez, \emph{Cophenetic metrics for phylogenetic trees, after Sokal and Rohlf}, BMC Bioinformatics \textbf{14} (2013), Art.~3, \url{https://doi.org/10.1186/1471-2105-14-3}.
+
+\bibitem{CCLL22}
+R.~Cardona, J.~Curry, T.~Lam, and M.~Lesnick, \emph{The universal $\ell^p$-metric on merge trees}, in \emph{38th International Symposium on Computational Geometry (SoCG 2022)}, LIPIcs, vol.~224, Schloss Dagstuhl, 2022, 24:1--24:20, \url{https://doi.org/10.4230/LIPIcs.SoCG.2022.24}.
+
+\bibitem{CdSGO16}
+F.~Chazal, V.~de~Silva, M.~Glisse, and S.~Oudot, \emph{The Structure and Stability of Persistence Modules}, SpringerBriefs in Mathematics, Springer, Cham, 2016, \url{https://doi.org/10.1007/978-3-319-42545-0}.
+
+\bibitem{FTW22}
+E.~Farahbakhsh~Touli and Y.~Wang, \emph{FPT-algorithms for computing Gromov--Hausdorff and interleaving distances between trees}, J. Comput. Geom. \textbf{13} (2022), no.~1, 89--124, \url{https://doi.org/10.20382/jocg.v13i1a4}.
+
+\bibitem{GMOTWW25}
+E.~Gasparovic, E.~Munch, S.~Oudot, K.~Turner, B.~Wang, and Y.~Wang, \emph{Intrinsic interleaving distance for merge trees}, La Matematica \textbf{4} (2025), no.~1, 40--65, \url{https://doi.org/10.1007/s44007-024-00143-9}.
+
+\bibitem{MBW13}
+D.~Morozov, K.~Beketayev, and G.~H. Weber, \emph{Interleaving distance between merge trees}, in \emph{Proceedings of TopoInVis 2013}, 2013, \url{https://mrzv.org/publications/interleaving-distance-merge-trees/}.
+
+\bibitem{MS19}
+E.~Munch and A.~Stefanou, \emph{The $\ell^\infty$-cophenetic metric for phylogenetic trees as an interleaving distance}, in \emph{Research in Data Science}, Assoc. Women Math. Ser., vol.~17, Springer, Cham, 2019, 109--127, \url{https://doi.org/10.1007/978-3-030-11566-1_5}.
+
+\bibitem{PGGPBRM26}
+S.~Pineda~Montoya, E.~Gallego~Gonz\'alez, J.~Porras~Barrera, and J.~H. R\'ua~Mu\~noz, \emph{Sharp leaf bounds and intrinsic distances for merge trees}, preprint (2026), arXiv:2612.05838, \url{https://arxiv.org/abs/2612.05838}.
+
+\bibitem{SCM16}
+Z.~Smith, S.~Chowdhury, and F.~M\'emoli, \emph{Hierarchical representations of network data with optimal distortion bounds}, in \emph{50th Asilomar Conference on Signals, Systems and Computers}, IEEE, 2016, 1834--1838, \url{https://doi.org/10.1109/ACSSC.2016.7869701}.
+
+\end{thebibliography}
+
+\end{document}

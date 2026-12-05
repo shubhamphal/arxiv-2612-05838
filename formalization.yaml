@@ -1,0 +1,208 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Lowest-Leaf Anchoring and Leaf-Constrained Intrinsic Distances for Merge Trees (arXiv:2612.05838)"
+  description: >-
+    Complete, self-contained Lean 4 negative resolution and sharp quantitative
+    theory for the open problem of Santiago Pineda Montoya, Edisson Gallego
+    Gonzalez, Jaiberth Porras Barrera, and Johan Heriberto Rua Munoz (Section
+    8.1 following Corollary 8.3 and Section 16 of arXiv:2612.05838v1, December
+    3, 2026) on whether lowest-leaf anchoring tau(sigma(i_0)) = i_0 preserves
+    the intrinsic leaf-constrained interleaving distance d_k(T, S) on finite
+    merge trees at capacities smaller than n + m - 1, accompanied by
+    paper/arxiv_2612_05838.tex. Built from first principles over the single
+    Mathlib import Mathlib.Topology.Instances.Real.Lemmas, the formalization
+    (1) establishes the topological ray-quotient merge-tree framework,
+    continuous interleavings, witness capacity thresholds, rectifiable-path
+    normal form d_k = min Lambda_k with d_k-geodesics, the 2 n^2 m^2 candidate
+    set with half-integrality, and the direct unpruned bound Lambda_k <= 2 E;
+    (2) refutes lowest-leaf anchoring at (n, m, k) = (3, 2, 3) (both with
+    d_I = d_3 = 2 < 3 = d_3^img = d_3^anch and on a generic strict-lowest-leaf
+    family with d_I < d_3 < d_3^anch and ratio approaching 3 / 2) and classifies
+    one-sided preservation across all n, m >= 1, k >= max(n, m) by
+    k >= n + m - 1 or n <= 2; (3) proves the universal sharp 3 / 2 distortion
+    bound d_k <= d_k^img <= d_k^anch <= (3 / 2) d_k via adaptive half-radius
+    surgery, matching sup d_k^anch / d_k = 3 / 2 in every non-exact regime and
+    contrasting with the sharp factor 2 of full-radius surgery; (4) proves
+    simultaneous two-sided anchoring for d_I with exact pair counts, classifies
+    two-sided d_k preservation by k >= n + m - 1 or max(n, m) <= 2, and refutes
+    symmetrized either-side anchoring at (6, 6, 7); and (5) establishes exact
+    anchoring at every capacity under deep lowest-leaf isolation and for all
+    canonical combs at their trunk lowest leaf.
+  authors:
+    - "Shubham Milind Phal"
+    - "Gemini (Google DeepMind)"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "Shubham Milind Phal"
+
+classification:
+  arxiv: ["math.CO", "math.AT", "math.MG"]
+  msc2020: ["55N31", "51F99", "05C05", "68U05"]
+
+sources:
+  - title: "Lowest-Leaf Anchoring and Leaf-Constrained Intrinsic Distances for Merge Trees"
+    authors:
+      - "Shubham Milind Phal"
+      - "Gemini (Google DeepMind)"
+    type: "original-proof"
+    location: "paper/arxiv_2612_05838.tex"
+    relationship: "other"
+    note: "Complete negative resolution and sharp quantitative theory for the lowest-leaf anchoring problem of arXiv:2612.05838v1 (Section 8.1 and Section 16), including a self-contained proof of the ray-quotient normal form and direct unpruned Lambda_k <= 2 E bound, the (3, 2, 3) minimal and strict-lowest-leaf counterexamples, the exact one-sided classification (k >= n + m - 1 or n <= 2), adaptive half-radius surgery and the universal sharp 3 / 2 distortion bound across every non-exact regime (versus factor 2 for full-radius surgery), simultaneous two-sided anchoring for d_I and d_k with a (6, 6, 7) either-side counterexample, and exact anchoring under deep lowest-leaf isolation and for all canonical combs at their trunk lowest leaf, accompanied by paper/arxiv_2612_05838.tex and paper/arxiv_2612_05838.pdf."
+    license: "Apache-2.0"
+    author_endorsement: "participated"
+  - title: "Sharp Leaf Bounds and Intrinsic Distances for Merge Trees"
+    authors:
+      - "Santiago Pineda Montoya"
+      - "Edisson Gallego Gonzalez"
+      - "Jaiberth Porras Barrera"
+      - "Johan Heriberto Rua Munoz"
+    id: "https://arxiv.org/abs/2612.05838"
+    type: "paper"
+    location: "https://arxiv.org/abs/2612.05838"
+    relationship: "background"
+    note: "Preprint arXiv:2612.05838v1 (December 3, 2026) establishing the leaf-constrained intrinsic distance framework, rectifiable-path normal form d_k = min Lambda_k, universal geodesic leaf bound n + m - 1, factor-two inequality d_k <= 2 d_I, and lowest-leaf anchoring for d_I (Lemma 8.1, Remark 8.2, Corollary 8.3), and posing in Section 8.1 (after Corollary 8.3) and Section 16 the open problem of whether lowest-leaf anchoring preserves capacities smaller than n + m - 1."
+    license: "CC-BY-4.0"
+    author_endorsement: "not-contacted"
+
+environment:
+  language: "lean4"
+  language_version: "leanprover/lean4:v4.35.0-rc2"
+  build_command: "lake build"
+  dependencies:
+    - name: "mathlib"
+      url: "https://github.com/leanprover-community/mathlib4"
+      version: "v4.35.0-rc2"
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["Gemini"]
+      framework: "Google DeepMind multi-agent proving harness"
+      tool_setup: "Gemini multi-agent system discovering and formalizing the (3, 2, 3) minimal and strict-lowest-leaf counterexamples, universal non-exact counterexample families, source subtree redirection and canonical-comb surgery, adaptive half-radius 3 / 2 surgery, three-step simultaneous two-sided anchoring, the (6, 6, 7) either-side counterexample, and the complete ray-quotient normal-form foundation in Arxiv261205838.lean, and executing independent referee and comparator verification and companion AMS LaTeX paper authoring."
+      cost:
+        wall_time: "approximately 4 hours end-to-end"
+        spend_usd: "not tracked"
+        hardware: "cloud compute"
+      prompting_notes: "Problem sourced from arXiv:2612.05838v1 (Section 8.1 after Corollary 8.3 and Section 16); formalized in a single 8,932-line module over the sole Mathlib import Mathlib.Topology.Instances.Real.Lemmas without sorry, custom axioms, computational reflection, or heartbeat overrides."
+  spend_usd: "not tracked"
+  notes: "Human author directed problem selection, prior-art verification, and submission review; Gemini agents discovered and formalized the results in Arxiv261205838.lean and authored paper/arxiv_2612_05838.tex."
+
+fidelity:
+  divergences: "none known"
+
+review:
+  status: "self-assessed"
+  reviewers:
+    - "Shubham Milind Phal"
+  notes: "Verified via the Lean 4 kernel and official comparator (with nanoda enabled) against a 643-line pure-Mathlib Challenge.lean across all twenty-one exported theorems (zero sorry, zero custom axioms, zero computational reflection, zero heartbeat overrides, strictly standard kernel axioms propext, Classical.choice, Quot.sound), verbatim statement-fidelity and non-vacuity audit against Section 8.1 and Section 16 of arXiv:2612.05838v1, independent exact rational verification of all counterexamples, pair counts, and Table 1, and programmatic declaration and line-number alignment check against paper/arxiv_2612_05838.tex."
+
+alignment:
+  namespace: "Arxiv261205838"
+  statements:
+    - source: "Theorem 1(1) (paper/arxiv_2612_05838.tex); leaf count via strict antichains (after arXiv:2612.05838, Lemma 3.2)"
+      lean: "Arxiv261205838.leafCount_eq_maxAntichain"
+      module: "Arxiv261205838"
+      status: "proved"
+      note: "Proves equivalence between leaf-count bounds on RayTree and strict-antichain bounds on M, with off-diagonal monotonicity and exactness on reduced matrices."
+    - source: "Theorem 1(1) (paper/arxiv_2612_05838.tex); d_I pseudometric, exact formula, and lowest-leaf anchoring (after arXiv:2612.05838, Lemma 4.1 and Corollary 8.3)"
+      lean: "Arxiv261205838.interleavingDist_eq_min_endpointCost"
+      module: "Arxiv261205838"
+      status: "proved"
+      note: "Proves pseudometric and isomorphism properties of d_I, the exact formula d_I(T, S) = min E(sigma, tau), and lowest-leaf anchoring tau(sigma(i_0)) = i_0 for d_I."
+    - source: "Theorem 1(2) (paper/arxiv_2612_05838.tex); exact witness formula for Lambda_k (after arXiv:2612.05838, Lemma 6.1)"
+      lean: "Arxiv261205838.capacityThreshold_eq_witnessThreshold"
+      module: "Arxiv261205838"
+      status: "proved"
+      note: "Proves the closed-form witness identity for Lambda_k(sigma, tau), attainment, and closed-ray characterization of k-feasible parameters."
+    - source: "Theorem 1(3) (paper/arxiv_2612_05838.tex); rectifiable-path normal form and geodesics (after arXiv:2612.05838, Proposition 5.2 and Theorems A-B)"
+      lean: "Arxiv261205838.normal_form_and_intrinsicDist_formula"
+      module: "Arxiv261205838"
+      status: "proved"
+      note: "Proves d_k(T, S) = min Lambda_k(sigma, tau), constant-speed d_k-geodesic realization in MT_k, antitonicity in k, and d_k = d_I for all k >= n + m - 1."
+    - source: "Theorem 1(3) (paper/arxiv_2612_05838.tex); finite candidate set D(M, N) and half-integrality (after arXiv:2612.05838, Theorem A and Lemma 7.1)"
+      lean: "Arxiv261205838.intrinsicDist_mem_candidateSet"
+      module: "Arxiv261205838"
+      status: "proved"
+      note: "Proves membership of d_k, d_I, d_k^anch, and every Lambda_k(sigma, tau) in D(M, N) of cardinality at most 2 n^2 m^2, and half-integrality for integral matrices."
+    - source: "Theorem 1(4) (paper/arxiv_2612_05838.tex); direct unpruned factor-2 bound (strengthening arXiv:2612.05838, Theorem C)"
+      lean: "Arxiv261205838.capacityThreshold_le_two_mul_endpointCost"
+      module: "Arxiv261205838"
+      status: "proved"
+      note: "Proves Lambda_k(sigma, tau) <= 2 E(sigma, tau) directly on the unpruned maximum path and deduces d_k(T, S) <= 2 d_I(T, S) for all k >= max(n, m)."
+    - source: "Theorem 5(2) (paper/arxiv_2612_05838.tex); universal exact anchoring for canonical combs at the trunk lowest leaf"
+      lean: "Arxiv261205838.anchoredDist_eq_of_canonicalComb"
+      module: "Arxiv261205838"
+      status: "proved"
+      note: "Proves d_k^anch(M, N, i_0) = d_k^img(M, N, i_0) = d_k(T, S) for every canonical comb M at its trunk lowest leaf i_0, every cophenetic N, and every k >= max(n, m)."
+    - source: "Theorem 2(3) (paper/arxiv_2612_05838.tex); exact lowest-leaf anchoring in the two-leaf regime n <= 2"
+      lean: "Arxiv261205838.anchoredDist_eq_of_two_leaves"
+      module: "Arxiv261205838"
+      status: "proved"
+      note: "Proves d_k^anch(M, N, i_0) = d_k^img(M, N, i_0) = d_k(T, S) whenever 1 <= n <= 2, for all m >= 1 and all k >= max(n, m)."
+    - source: "Theorem 5(1) (paper/arxiv_2612_05838.tex); forced anchoring under deep lowest-leaf isolation"
+      lean: "Arxiv261205838.anchoredDist_eq_of_isolated_lowestLeaf"
+      module: "Arxiv261205838"
+      status: "proved"
+      note: "Proves that every d_k-optimal pair satisfies tau(sigma(i_0)) = i_0 and hence d_k^anch = d_k whenever min_{i != i_0} M_{i_0, i} > M_{i_0, i_0} + 2 d_k(T, S)."
+    - source: "Theorem 3(1) (paper/arxiv_2612_05838.tex); pointwise adaptive half-radius 3 / 2 anchoring surgery"
+      lean: "Arxiv261205838.adaptive_surgery_three_halves_bound"
+      module: "Arxiv261205838"
+      status: "proved"
+      note: "Proves existence of a redirected target j_1 such that the adaptive half-radius pair (sigma_s, tau_s) is anchored at i_0 and satisfies Lambda_k(sigma_s, tau_s) <= (3 / 2) Lambda_k(sigma, tau)."
+    - source: "Theorem 3(1) (paper/arxiv_2612_05838.tex); universal sharp 3 / 2 anchoring distortion inequality"
+      lean: "Arxiv261205838.anchoredDist_le_three_halves_intrinsicDist"
+      module: "Arxiv261205838"
+      status: "proved"
+      note: "Proves d_k(T, S) <= d_k^img(M, N, i_0) <= d_k^anch(M, N, i_0) <= (3 / 2) d_k(T, S) for all finite merge trees and all k >= max(n, m)."
+    - source: "Theorem 2(1) and Theorem 5(2) (paper/arxiv_2612_05838.tex); minimal (3, 2, 3) counterexample (M_*, N_*) and trunk sharpness"
+      lean: "Arxiv261205838.minimal_counterexample_three_two_three"
+      module: "Arxiv261205838"
+      status: "proved"
+      note: "Proves d_I = d_3 = 2 and d_3^img = d_3^anch = 3 at lowest leaf 0 of (M_*, N_*), while leaves 1 and 2 are canonical-comb trunks achieving d_3^anch = 2."
+    - source: "Theorem 2(2) (paper/arxiv_2612_05838.tex); strict-lowest-leaf (3, 2, 3) counterexample family (M_q, N_q)"
+      lean: "Arxiv261205838.strict_lowest_leaf_family_three_two_three"
+      module: "Arxiv261205838"
+      status: "proved"
+      note: "Proves for every q >= 3 that (M_q, N_q) have strictly unique lowest leaves, injective birth heights, and d_I = 2q < d_3 = 2q + 1 < d_3^img = d_3^anch = 3q - 3 / 2."
+    - source: "Proposition 5.1 (paper/arxiv_2612_05838.tex); universal non-exact counterexample families across all (n, m, k)"
+      lean: "Arxiv261205838.universal_counterexample_all_regimes"
+      module: "Arxiv261205838"
+      status: "proved"
+      note: "Proves existence of strict-lowest-leaf pairs with d_k^img / d_k > 3 / 2 - epsilon for all n >= 3, m >= 2, max(n, m) <= k <= n + m - 2, and exact attainment of 3 / 2 when k >= m + 1."
+    - source: "Theorem 2(3) (paper/arxiv_2612_05838.tex); complete four-way classification of one-sided anchoring preservation"
+      lean: "Arxiv261205838.anchoring_preserves_capacity_iff"
+      module: "Arxiv261205838"
+      status: "proved"
+      note: "Proves across all n, m >= 1 and k >= max(n, m) that one-sided lowest-leaf (and weak image) anchoring preserves d_k iff n + m - 1 <= k or n <= 2."
+    - source: "Theorem 2 (paper/arxiv_2612_05838.tex); negative resolution of the open problem of arXiv:2612.05838 (Section 8.1 and Section 16)"
+      lean: "Arxiv261205838.lowest_leaf_anchoring_not_preserved"
+      module: "Arxiv261205838"
+      status: "proved"
+      note: "Refutes universal preservation of d_k(T, S) under lowest-leaf anchoring tau(sigma(i_0)) = i_0 across reduced finite merge trees and capacities k >= max(n, m)."
+    - source: "Theorem 3(2) (paper/arxiv_2612_05838.tex); exact anchoring distortion supremum across all regimes"
+      lean: "Arxiv261205838.sharp_anchoring_distortion_supremum"
+      module: "Arxiv261205838"
+      status: "proved"
+      note: "Proves sup(d_k^anch / d_k) equals 1 if k >= n + m - 1 or n <= 2 and 3 / 2 otherwise (including under strict lowest leaves), attained whenever k >= m + 1."
+    - source: "Theorem 3(3) (paper/arxiv_2612_05838.tex); universal factor 2 and (2, 2, 2) sharpness of full-radius surgery"
+      lean: "Arxiv261205838.remark_surgery_sharp_factor_two"
+      module: "Arxiv261205838"
+      status: "proved"
+      note: "Proves Lambda_k(sigma, tau') <= 2 Lambda_k(sigma, tau) universally for full-radius surgery and exhibits a (2, 2, 2) instance with Lambda_2 = d_2 = d_2^anch = 2 and Lambda_2(sigma, tau') = 4."
+    - source: "Theorem 4(1) (paper/arxiv_2612_05838.tex); simultaneous two-sided anchoring for d_I, pair counts, and direct-mutual failure"
+      lean: "Arxiv261205838.twoSided_anchoring_interleavingDist"
+      module: "Arxiv261205838"
+      status: "proved"
+      note: "Proves simultaneous two-sided anchoring for d_I, exact one-sided and two-sided pair counts, and a (3, 3) strict-lowest-leaf counterexample to direct mutual lowest-leaf pairing."
+    - source: "Theorem 4(2) (paper/arxiv_2612_05838.tex); two-sided factor-2 bound and exact d_k preservation criterion"
+      lean: "Arxiv261205838.twoSided_anchoring_preserves_capacity_iff"
+      module: "Arxiv261205838"
+      status: "proved"
+      note: "Proves d_k <= d_k^both <= 2 d_I <= 2 d_k and shows that two-sided anchoring preserves d_k across reduced trees iff n + m - 1 <= k or (n <= 2 and m <= 2)."
+    - source: "Theorem 4(3) (paper/arxiv_2612_05838.tex); (6, 6, 7) strict counterexample to symmetrized either-side anchoring"
+      lean: "Arxiv261205838.eitherSide_anchoring_strict_counterexample"
+      module: "Arxiv261205838"
+      status: "proved"
+      note: "Proves existence of reduced 6-leaf merge trees with strictly unique lowest leaves 0 and d_I = 8 < d_7 = 9 < 10 = d_7^img(M, N, 0) = d_7^img(N, M, 0) = d_7^both(M, N, 0, 0)."
